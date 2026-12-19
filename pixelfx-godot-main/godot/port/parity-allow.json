@@ -1,0 +1,27 @@
+{
+  "scifi/force-field": {
+    "variants": "*",
+    "acts": true,
+    "reason": "glibc atan2/sin/cos differ from V8's fdlibm in the last bit; the dome's plate-edge alpha feeds a colour blended over itself, so about 10 single pixels a frame land one green step apart (diff sheet: scattered dots, no structure). With JS-exact trig injected it is within tolerance."
+  },
+  "arcane/spell-charge": {
+    "variants": [],
+    "acts": true,
+    "reason": "the rig's pose solver (core/rig.gd solve) gets atan2/sin from the C library; for this act's channel pose they are 1 ulp off V8's fdlibm, which flips the shade tone of 1 to 5 body pixels near the arm (one grey step, same positions) in some frames, and 5 px in one frame passes the 4 px tolerance. The effect itself is identical in every variant."
+  },
+  "moves/fireball-throw": {
+    "variants": [],
+    "acts": true,
+    "reason": "the rig's pose solver (core/rig.gd solve) gets atan2/sin from the C library; for this move's HOLD pose they are 1 ulp off V8's fdlibm, which flips the shade tone of a few near-arm pixels (5 to 13 px, in 1 to 3 frames of the act, before the effect is even drawn). Pixel positions match; the effect itself is identical in every variant."
+  },
+  "moves/ice-lance-throw": {
+    "variants": [],
+    "acts": true,
+    "reason": "the rig's pose solver (core/rig.gd solve) gets atan2/sin from the C library; for this move's HOLD pose they are 1 ulp off V8's fdlibm, which flips the shade tone of a few near-arm pixels (5 to 13 px, in 1 to 3 frames of the act, before the effect is even drawn). Pixel positions match; the effect itself is identical in every variant."
+  },
+  "nature/poison-cloud": {
+    "variants": "*",
+    "acts": false,
+    "reason": "glibc sin/cos differ from V8's fdlibm in the last bit (3.6% of inputs); the tongue curls and plumes blend a colour over a near-identical one, so up to 15 scattered pixels a frame land one step apart in one channel. With V8's exact sin/cos values substituted, every frame is identical."
+  }
+}

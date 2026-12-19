@@ -1,0 +1,137 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "Id": {
+        "type": "string"
+      },
+      "Name": {
+        "type": "string"
+      },
+      "Description": {
+        "type": "string"
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "Attack",
+          "Guard",
+          "Evade",
+          "Counter",
+          "Limit"
+        ]
+      },
+      "Affinity": {
+        "type": "string",
+        "enum": [
+          "Ember",
+          "Tide",
+          "Thorn",
+          "Gale",
+          "Gloom",
+          "Gold",
+          "Spark"
+        ]
+      },
+      "AttackType": {
+        "type": "string",
+        "enum": [
+          "Slash",
+          "Pierce",
+          "Blunt"
+        ]
+      },
+      "BasePower": {
+        "type": "integer"
+      },
+      "LevelModifier": {
+        "type": "integer"
+      },
+      "Coins": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "Power": {
+              "type": "integer"
+            },
+            "Unbreakable": {
+              "type": "boolean"
+            },
+            "Excision": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "Power"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "Effects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "Trigger": {
+              "type": "string"
+            },
+            "Target": {
+              "type": "string"
+            },
+            "Operation": {
+              "type": "string"
+            },
+            "Status": {
+              "type": "string",
+              "enum": [
+                "Burn",
+                "Bleed",
+                "Rupture",
+                "Tremor",
+                "Sinking",
+                "Poise",
+                "Charge",
+                "Haste",
+                "Bind",
+                "Protection",
+                "Vulnerable",
+                "Power",
+                "Paralyze"
+              ]
+            },
+            "Potency": {
+              "type": "integer"
+            },
+            "Count": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "SanityCost": {
+        "type": "integer"
+      },
+      "ResourceCost": {
+        "type": "integer"
+      },
+      "Rank": {
+        "type": "integer"
+      },
+      "RequiredLevel": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "Id",
+      "Name",
+      "BasePower",
+      "Coins"
+    ],
+    "additionalProperties": false
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

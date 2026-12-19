@@ -1,0 +1,5 @@
+<Project Sdk="Godot.NET.Sdk/4.6.0">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Core/Threadbound.Core.csproj" /><ProjectReference Include="../Presentation/Threadbound.Presentation.csproj" /><DataFiles Include="../Data/**/*.json" /></ItemGroup>
+  <Target Name="CopyGameData" BeforeTargets="BeforeBuild"><Copy SourceFiles="@(DataFiles)" DestinationFiles="@(DataFiles->'$(MSBuildProjectDirectory)/Resources/Data/%(RecursiveDir)%(Filename)%(Extension)')" /></Target>
+</Project>

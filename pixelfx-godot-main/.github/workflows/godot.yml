@@ -1,0 +1,106 @@
+name: godot
+on:
+  push:
+    branches: [main]
+    paths: ["godot/**", "godot-particle/**", "src/**", ".github/workflows/godot.yml"]
+  pull_request:
+    paths: ["godot/**", "godot-particle/**", "src/**", ".github/workflows/godot.yml"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "check every effect in every variant, and every act"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.7.2
+jobs:
+  port:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24   # the version the port was verified with: the reference takes V8's Math functions
+      - name: Godot (headless)
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$HOME/godot"
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Import the project (registers the node classes)
+        run: $GODOT --headless --path godot --import || true
+      - name: Core against the JS fixtures
+        run: cd godot && ./pfx test
+      - name: Nodes and baking
+        run: |
+          $GODOT --headless --no-header --path godot -s res://tests/node_test.gd -- melee/sword-slash moves/arrow-shot status/frozen transitions/iris
+          $GODOT --headless --no-header --path godot -s res://tests/smoke_all.gd
+      - name: Upstream sync status
+        run: node godot/port/sync.mjs
+      - name: Parity and checks (one effect per category, and whatever changed)
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: |
+          ids=$(for d in godot/addons/pixelfx/fx/*/; do c=$(basename "$d"); ls "$d" | grep '\.gd$' | grep -v '^_' | head -1 | sed "s|\.gd$||;s|^|$c/|"; done)
+          changed=$(git diff --name-only HEAD~1 -- godot/addons/pixelfx/fx src/fx | grep -v '/_lib' | grep -v '\.uid$' | sed -E 's#^(godot/addons/pixelfx/fx|src/fx)/##;s#\.(gd|js)$##' | grep / | sort -u || true)
+          cd godot
+          ./pfx parity $ids $changed --quiet
+          ./pfx check $ids $changed
+      - name: Parity and checks (everything)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          cd godot
+          ./pfx parity --full --quiet
+          ./pfx parity --acts --quiet
+          ./pfx check
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: parity-diffs
+          path: godot/records/parity/
+          if-no-files-found: ignore
+
+  particles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Godot, Xvfb, numpy, Pillow
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$HOME/godot"
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          sudo apt-get update -q && sudo apt-get install -yq xvfb
+          pip install -q numpy pillow
+      - name: Import both projects
+        run: |
+          $GODOT --headless --path godot --import || true
+          $GODOT --headless --path godot-particle --import || true
+      - name: Scenes against the originals' meta
+        run: cd godot-particle && ./pfxp check --quiet
+      - name: Upstream sync status
+        run: node godot-particle/port/sync.mjs || true
+      - name: One effect per category through the nodes, and against the reference
+        run: |
+          ids=$(for d in godot-particle/build/fx/*/; do c=$(basename "$d"); ls "$d" | grep '\.gd$' | head -1 | sed "s|\.gd$||;s|^|$c/|"; done)
+          cd godot && ./pfx render $ids --webp --scale 1 --out res://records/gallery && cd ..
+          cd godot-particle
+          ./pfxp smoke $ids --quiet
+          ./pfxp compare $ids --min 0.45
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: particle-compare
+          path: godot-particle/records/compare/
+          if-no-files-found: ignore

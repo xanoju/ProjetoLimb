@@ -1,0 +1,23 @@
+using Threadbound.Presentation;
+using System.Text.Json.Nodes;
+
+public static class DynamicCameraAssertions {
+    public static void Run(List<string> checks,Action<bool,string> need,string root,string game){
+        var settings=new DynamicCameraSettings();var director=new DynamicTwoTargetCameraDirector();var map=new VisualBounds(-1080,-700,2520,1000);var areaA=new VisualBounds(-250,-330,300,20);var areaB=new VisualBounds(-360,-330,340,20);
+        CameraTarget A(float x=545,float y=556)=>new(x,y,areaA);CameraTarget B(float x=895)=>new(x,556,areaB);
+        void Safe(DynamicCameraFrame frame,float width=1440,float height=468){need(frame.Fits,"Valid target envelope rejected");need(frame.Zoom>=settings.MinZoom&&frame.Zoom<=settings.MaxZoom,"Configured zoom limits");float hw=width/(2*frame.Zoom),hh=height/(2*frame.Zoom);need(frame.X-hw>=map.Left-.01&&frame.X+hw<=map.Right+.01&&frame.Y-hh>=map.Top-.01&&frame.Y+hh<=map.Bottom+.01,"Camera shows beyond map");need(frame.Targets.Left>=frame.X-hw-.01&&frame.Targets.Right<=frame.X+hw+.01&&frame.Targets.Top>=frame.Y-hh-.01&&frame.Targets.Bottom<=frame.Y+hh+.01,"Target clipped during movement");}
+        var wide=director.Follow(A(-480),B(1920),settings,map,1440,468,1/60f);Safe(wide);
+        DynamicCameraFrame close=wide;for(int i=0;i<120;i++){float u=Math.Min(1,i/30f);close=director.Follow(A(-480+(545+480)*u),B(1920+(895-1920)*u),settings,map,1440,468,1/60f);Safe(close);}need(close.Zoom>wide.Zoom+.2,"Approach must zoom in");
+        var thrown=director.Follow(A(),B(1845),settings,map,1440,468,1/60f);Safe(thrown);need(thrown.Zoom<close.Zoom,"Throw must zoom out immediately enough to remain safe");
+        DynamicCameraFrame reapproach=thrown;for(int i=0;i<150;i++){reapproach=director.Follow(A(),B(),settings,map,1440,468,1/60f);Safe(reapproach);}need(reapproach.Zoom>thrown.Zoom+.1,"Reapproach did not restore close framing");
+        var vertical=director.Follow(A(545,176),B(),settings,map,1440,468,1/60f);Safe(vertical);need(vertical.Zoom<reapproach.Zoom,"Vertical throw must expand framing");
+        for(int i=0;i<180;i++)close=director.Follow(A(),B(),settings,map,1440,468,1/60f);float stable=close.Zoom;for(int i=0;i<60;i++){close=director.Follow(A(),B(),settings,map,1440,468,1/60f);need(Math.Abs(close.Zoom-stable)<.0001,"Idle zoom oscillates");}
+        foreach(var size in new[]{(960f,312f),(1920f,624f)}){director.Reset();var frame=director.Follow(A(),B(),settings,map,size.Item1,size.Item2,.016f);Safe(frame,size.Item1,size.Item2);}
+        need(!new DynamicTwoTargetCameraDirector().Follow(A(-480),B(1920),new(){MinZoom=1.4f},map,1440,468,.016f).Fits,"Impossible minimum zoom silently accepted");checks.Add("continuous_two_target_camera_approach_throw_reapproach_vertical_map_edges_zoom_limits_hysteresis_viewports");
+        var automatic=new CharacterShadowSettings();var defaults=new CombatShadowSettings();var standing=FighterShadowLayout.Place(545,556,1,automatic,defaults);var jumping=FighterShadowLayout.Place(645,556,1,automatic,defaults);need(standing.GroundY==jumping.GroundY&&standing.Width==jumping.Width&&jumping.X==standing.X+100,"Shadow must follow horizontal root and stay on ground");var enlarged=FighterShadowLayout.Place(545,556,2,automatic,defaults);need(enlarged.Width==standing.Width*2&&enlarged.Height==standing.Height*2,"Shadow body scaling");need(!FighterShadowLayout.Place(545,556,1,automatic with{Enabled=false},defaults).Visible,"Character shadow disabled");need(!FighterShadowLayout.Place(545,556,1,automatic,new(){Enabled=false}).Visible,"Global shadow disabled");
+        var doc=CharacterLibrary.Demo("shadow_fixture");doc["presentation"]=new JsonObject{["body_height"]=320,["shadow"]=new JsonObject{["enabled"]=true,["width"]=140,["height"]=26,["opacity"]=.4,["offset_x"]=5,["offset_y"]=3}};
+        need(CharacterLibrary.Validate(doc,game).Count==0,"New shadow fields invalidate character");CharacterLibrary.Save(Path.Combine(root,"isolated-library"),game,doc);var reload=CharacterShadowSettings.Read(CharacterLibrary.Read(Path.Combine(root,"isolated-library"),"shadow_fixture"));need(reload.Width==140&&reload.Opacity==.4f&&reload.OffsetY==3,"Shadow metadata roundtrip");doc["presentation"]!["shadow"]!["opacity"]=2;need(CharacterLibrary.Validate(doc,game).Any(e=>e.Contains("sombra")),"Invalid shadow opacity accepted");
+        doc["presentation"]!["shadow"]!["width"]="invalid";need(CharacterLibrary.Validate(doc,game).Any(e=>e.Contains("sombra")),"Malformed shadow width silently treated as automatic");
+        checks.Add("body_based_shadow_horizontal_tracking_ground_anchor_scaling_toggles_offsets_character_roundtrip_validation");
+    }
+}

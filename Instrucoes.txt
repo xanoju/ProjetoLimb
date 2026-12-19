@@ -1,0 +1,48 @@
+### Missão: Elevação Visual de Combate, Choque de Moedas, VFX e Interface — Threadbound (Godot 4.6 / C#)
+
+Atue como Diretor de Arte Técnica e Engenheiro de Combat Feel. Melhore a cena de batalha atual (campo de batalha, coreografia dos golpes, choque de moedas, VFX, câmera, atmosfera de fundo e **micro-interações de interface/HUD**) com foco total em impacto, fluidez e leitura clara.
+
+**Meta de Qualidade: Nota 9/10 obrigatória** (usando a rubrica de autoavaliação ao final). Não entregue uma mudança superficial: revise timings, contraste, profundidade, resposta física das sprites e feedback tátil da interface.
+
+---
+
+#### 1. Choque de Moedas (Clash) e Coreografia dos Golpes
+- **Tensão antes do Impacto:** No *clash*, aproxime os combatentes com leve *Startup* (recuo e antecipação), destaque visual sutil nas moedas em disputa e sincronize a animação de avanço (*Active*) com a resolução do duelo.
+- **Vencedor vs. Perdedor:** Quem vence o *clash* executa um golpe decisivo com *Hitstop* de 4–6 frames, rastro de velocidade (*Motion Trail / Afterimage*) e leve *zoom in* na câmera. Quem perde sofre recuo físico, *flash* de impacto e leve *Squash & Stretch* ancorado na base/pés.
+- **Fases Claras:** Garanta *Startup*, *Active*, *Hitstop* e *Recovery* distintos tanto em ataques normais (secos e rápidos) quanto em habilidades especiais (mais dramáticas, com pausa curta antes do golpe final).
+
+#### 2. VFX de Golpes e Clash (`pixelfx-godot` / Estética 2D)
+- **Direcionalidade:** Substitua efeitos genéricos ou espalhados por arcos de corte (*Slash Arcs*), faíscas e ondas de choque alinhados exatamente ao vetor do golpe.
+- **VFX do Choque de Moedas:** Crie um impacto concentrado no ponto exato do encontro (pulso de luz rápido + micro-estilhaços direcionais) com alto contraste e duração curta para não poluir a tela.
+- **Regra de Z-Index e Leitura:**
+  - Fundo e atmosfera ficam atrás das fileiras.
+  - Arcos de golpe e faíscas ficam imediatamente acima das sprites.
+  - Barras de vida, intenções e moedas em disputa **não** devem ser encobertas por partículas ou flashes.
+
+#### 3. Efeitos de Interface (UI/HUD Tátil)
+- **Botões:** Adicione resposta física imediata — *hover* com leve aumento de escala (1.03–1.05x) e realce de borda/brilho; *press* com leve contração (0.95x) e transição rápida ao soltar.
+- **Arrastar Cards / Ações:**
+  - Ao segurar/arrastar um card, ele deve elevar suavemente (sombra projetada + leve escala), inclinar sutilmente conforme a velocidade horizontal (*tilt* dinâmico) e exibir um indicador claro de encaixe/alvo válido.
+  - Ao soltar fora de um alvo, retorne com movimento elástico (*ease-out*); ao soltar em um alvo válido, aplique um pulso rápido de confirmação.
+- **Quebra das Moedas (Coin Break):**
+  - Quando uma moeda é perdida/quebrada no *clash*, anime o momento com um pequeno tranco (*micro-shake* no ícone), **flash branco rápido**, divisão em fragmentos/estilhaços que caem ou se dissipam e queda de saturação/opacidade antes de sumir.
+  - A moeda vencedora deve receber um pulso de brilho curto e leve destaque de escala para deixar o resultado legível instantaneamente.
+
+#### 4. Câmera Dinâmica e Campo de Batalha (2D/2.5D)
+- **Enquadramento Vivo:** Aplique aproximação suave (5–12% de zoom) em choques de moedas decisivos e golpes especiais, retornando de forma elástica ao enquadramento base.
+- **Screen Shake Direcional:** Substitua tremor aleatório por *shake* direcional decrescente baseado na direção e no peso do golpe.
+- **Separação de Planos:** Ajuste contraste e saturação do fundo (mais frio/suave) em relação às fileiras de combate e às silhuetas dos personagens para manter foco imediato na ação.
+
+#### 5. VFX Atmosférico no Fundo (Algo Voando)
+- Adicione movimento contínuo e sutil no plano de fundo (ex: bandos ou silhuetas distantes voando no horizonte em camada parallax, somados a partículas atmosféricas leves como brasas, cinzas ou poeira iluminada).
+- **Restrição:** Mantenha opacidade baixa, movimento suave e paleta mais apagada que os combatentes — deve dar sensação de escala e vida sem disputar atenção com o combate.
+
+---
+
+#### 6. Rubrica de Nota 9/10 (Autoavaliação Obrigatória)
+Ao finalizar as alterações, atribua uma nota de 0 a 10 para cada critério abaixo e justifique brevemente. Se algum item ficar abaixo de 9/10, ajuste-o antes de encerrar:
+1. **Leitura em 0,5s:** Dá para identificar imediatamente quem ataca, quem defende, o vencedor do *clash* e a HUD?
+2. **Peso e Impacto (Game Feel):** O *Hitstop*, o *Squash & Stretch*, o *Afterimage* e o *shake* direcional fazem cada golpe parecer físico e pesado?
+3. **Qualidade e Limpeza dos VFX:** Os efeitos seguem o vetor do golpe e a paleta do jogo sem virar poluição visual?
+4. **Interface Tátil e Quebra de Moedas:** Os botões, o arraste/tilt dos cards e a animação de estilhaço das moedas quebradas parecem responsivos e satisfatórios?
+5. **Câmera, Composição e Fundo:** O zoom dinâmico, a separação entre planos e os elementos voando no horizonte valorizam o clímax da luta sem distrair?

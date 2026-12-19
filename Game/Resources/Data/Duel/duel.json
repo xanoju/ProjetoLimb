@@ -1,0 +1,213 @@
+{
+  "policy": "duel-lab-v1",
+  "maxExchanges": 64,
+  "player": {
+    "name": "Paladino",
+    "maxHp": 120,
+    "sanity": 0,
+    "defenseLevel": 10,
+    "staggerThresholds": [
+      40
+    ],
+    "physical": {
+      "Slash": 1,
+      "Pierce": 1,
+      "Blunt": 1
+    },
+    "affinities": {},
+    "skills": [
+      "quick_cut",
+      "heavy_blow",
+      "last_breath"
+    ],
+    "specialSkill": "angel_special"
+  },
+  "enemy": {
+    "name": "Cavaleiro Negro",
+    "maxHp": 135,
+    "sanity": 0,
+    "defenseLevel": 10,
+    "staggerThresholds": [
+      45
+    ],
+    "physical": {
+      "Slash": 1,
+      "Pierce": 1,
+      "Blunt": 1
+    },
+    "affinities": {},
+    "skills": [
+      "iron_rain",
+      "crusher",
+      "iron_guard"
+    ],
+    "specialSkill": "dark_special"
+  },
+  "skills": [
+    {
+      "id": "quick_cut",
+      "name": "CORTE RÁPIDO",
+      "description": "Três golpes que mantêm a pressão. Cada cara que acerta recupera 2 SP. Mais moedas podem sobreviver a uma troca perdida.",
+      "icon": "blade",
+      "basePower": 4,
+      "coinPower": 2,
+      "coinCount": 3,
+      "physical": "Slash",
+      "affinity": "Ember",
+      "offenseLevel": 10,
+      "effects": [
+        {
+          "trigger": "OnHeadsHit",
+          "target": "Self",
+          "operation": "Sanity",
+          "amount": 2
+        }
+      ],
+      "animation": "slash",
+      "vfx": "gold",
+      "audio": "metal"
+    },
+    {
+      "id": "heavy_blow",
+      "name": "GOLPE PESADO",
+      "description": "Dois golpes de alto poder. O segundo golpe aplica Queimadura 2, consumida no fim da rodada. Menos moedas para absorver derrotas no Clash.",
+      "icon": "hammer",
+      "basePower": 7,
+      "coinPower": 3,
+      "coinCount": 2,
+      "physical": "Blunt",
+      "affinity": "Gold",
+      "offenseLevel": 10,
+      "effects": [
+        {
+          "trigger": "OnHit",
+          "coin": 2,
+          "target": "Enemy",
+          "operation": "Burn",
+          "amount": 2
+        }
+      ],
+      "animation": "heavy",
+      "vfx": "gold",
+      "audio": "heavy"
+    },
+    {
+      "id": "last_breath",
+      "name": "ÚLTIMO SUSPIRO",
+      "description": "Três moedas negativas: cara reduz o poder; coroa o preserva. Cada coroa que acerta reduz o próprio SP em 4. Favorecido por sanidade baixa.",
+      "icon": "thorn",
+      "basePower": 12,
+      "coinPower": -3,
+      "coinCount": 3,
+      "physical": "Pierce",
+      "affinity": "Gloom",
+      "offenseLevel": 10,
+      "effects": [
+        {
+          "trigger": "OnTailsHit",
+          "target": "Self",
+          "operation": "Sanity",
+          "amount": -4
+        }
+      ],
+      "animation": "recoil",
+      "vfx": "blue",
+      "audio": "hollow"
+    },
+    {
+      "id": "iron_rain",
+      "name": "CHUVA DE FERRO",
+      "description": "Pressão: três moedas. Cada golpe reduz o SP de Mara em 2.",
+      "icon": "blade",
+      "basePower": 4,
+      "coinPower": 2,
+      "coinCount": 3,
+      "physical": "Slash",
+      "affinity": "Thorn",
+      "offenseLevel": 10,
+      "effects": [
+        {
+          "trigger": "OnHit",
+          "target": "Enemy",
+          "operation": "Sanity",
+          "amount": -2
+        }
+      ],
+      "animation": "slash",
+      "vfx": "red",
+      "audio": "metal"
+    },
+    {
+      "id": "crusher",
+      "name": "RUPTURA DE AÇO",
+      "description": "Impacto: duas moedas. Recebe +1 de poder somente durante o Clash; esse bônus não entra no ataque.",
+      "icon": "hammer",
+      "basePower": 6,
+      "coinPower": 3,
+      "coinCount": 2,
+      "physical": "Blunt",
+      "affinity": "Ember",
+      "offenseLevel": 10,
+      "clashModifier": 1,
+      "animation": "heavy",
+      "vfx": "red",
+      "audio": "heavy"
+    },
+    {
+      "id": "iron_guard",
+      "name": "GUARDA DE FERRO",
+      "description": "Defesa: gera 6 ou 10 de escudo antes do ataque. Não inicia Clash. Recupera 5 SP ao concluir a guarda. Escudo expira na próxima rodada.",
+      "icon": "shield",
+      "kind": "Guard",
+      "basePower": 6,
+      "coinPower": 4,
+      "coinCount": 1,
+      "physical": "Blunt",
+      "affinity": "Gold",
+      "offenseLevel": 10,
+      "effects": [
+        {
+          "trigger": "SkillEnd",
+          "target": "Self",
+          "operation": "Sanity",
+          "amount": 5
+        }
+      ],
+      "animation": "guard",
+      "vfx": "blue",
+      "audio": "metal"
+    },
+    {
+      "id": "angel_special",
+      "name": "Intervencao Celestial",
+      "description": "Passiva: acumule sete caras. Consome 7 cargas ao usar; o excedente permanece. Especial com duas moedas.",
+      "icon": "hammer",
+      "basePower": 9,
+      "coinPower": 4,
+      "coinCount": 2,
+      "physical": "Pierce",
+      "affinity": "Gold",
+      "offenseLevel": 10,
+      "effects": [],
+      "animation": "heavy",
+      "vfx": "gold",
+      "audio": "heavy"
+    },
+    {
+      "id": "dark_special",
+      "name": "Execucao de Duas Maos",
+      "description": "Passiva: acumule sete caras. Consome 7 cargas ao usar; o excedente permanece. Especial com duas moedas.",
+      "icon": "hammer",
+      "basePower": 9,
+      "coinPower": 4,
+      "coinCount": 2,
+      "physical": "Slash",
+      "affinity": "Gloom",
+      "offenseLevel": 10,
+      "effects": [],
+      "animation": "heavy",
+      "vfx": "gold",
+      "audio": "heavy"
+    }
+  ]
+}
