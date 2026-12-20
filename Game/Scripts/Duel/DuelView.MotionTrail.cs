@@ -6,10 +6,29 @@ using Threadbound.Lighting;
 using Threadbound.Presentation;
 
 public partial class DuelView {
-    private readonly DeterministicMotionTrail<Texture2D> playerMotionTrail = new();
-    private readonly DeterministicMotionTrail<Texture2D> enemyMotionTrail = new();
-    private readonly List<MotionTrailGhost<Texture2D>> playerTrailBuffer = new(16);
-    private readonly List<MotionTrailGhost<Texture2D>> enemyTrailBuffer = new(16);
+    /// <summary>
+    /// What a ghost must remember from the frame it was sampled on. Authored frames carry their own pivot
+    /// and height (a hit-reaction frame can move the pivot by a quarter of the canvas), so drawing an old
+    /// texture with the current frame's pivot displaced the ghost — e.g. behind a fighter being knocked back.
+    /// </summary>
+    private sealed record TrailVisual(Texture2D Texture, float PivotX, float PivotY, float Height);
+
+    private readonly DeterministicMotionTrail<TrailVisual> playerMotionTrail = new();
+    private readonly DeterministicMotionTrail<TrailVisual> enemyMotionTrail = new();
+    private readonly List<MotionTrailGhost<TrailVisual>> playerTrailBuffer = new(16);
+    private readonly List<MotionTrailGhost<TrailVisual>> enemyTrailBuffer = new(16);
+    private TrailVisual? lastPlayerTrailVisual, lastEnemyTrailVisual;
+
+    /// <summary>Reuses the last snapshot while nothing changed, so the trail allocates only on frame changes.</summary>
+    private TrailVisual TrailVisualFor(bool player, ActorRender render)
+    {
+        ref TrailVisual? cached = ref player ? ref lastPlayerTrailVisual : ref lastEnemyTrailVisual;
+        var d = render.Definition;
+        if (cached is { } c && ReferenceEquals(c.Texture, render.Texture) && c.PivotX == d.PivotX && c.PivotY == d.PivotY && c.Height == d.Height)
+            return c;
+        cached = new TrailVisual(render.Texture, d.PivotX, d.PivotY, d.Height);
+        return cached;
+    }
     private bool wasInDash;
 
     public int ActiveMotionTrailGhosts => playerMotionTrail.Count + enemyMotionTrail.Count;
@@ -51,11 +70,11 @@ public partial class DuelView {
             && cinema.DashProgress >= ComputeSharedDashPrepEnd()
             && cinema.DashProgress <= ComputeDashCollideProgress();
 
-        Texture2D? playerTex = phaseAllowed && displayed.Player.Hp > 0 && CharacterTransitionAlpha(true) > 0.05f
-            ? playerRender.Texture
+        TrailVisual? playerTex = phaseAllowed && displayed.Player.Hp > 0 && CharacterTransitionAlpha(true) > 0.05f
+            ? TrailVisualFor(true, playerRender)
             : null;
-        Texture2D? enemyTex = phaseAllowed && displayed.Enemy.Hp > 0 && CharacterTransitionAlpha(false) > 0.05f
-            ? enemyRender.Texture
+        TrailVisual? enemyTex = phaseAllowed && displayed.Enemy.Hp > 0 && CharacterTransitionAlpha(false) > 0.05f
+            ? TrailVisualFor(false, enemyRender)
             : null;
 
         playerMotionTrail.Step(
@@ -112,8 +131,8 @@ public partial class DuelView {
 
     private void DrawActorMotionTrailOn(
         CanvasItem target,
-        DeterministicMotionTrail<Texture2D> trail,
-        List<MotionTrailGhost<Texture2D>> buffer,
+        DeterministicMotionTrail<TrailVisual> trail,
+        List<MotionTrailGhost<TrailVisual>> buffer,
         ActorRender render,
         MotionTrailSettings settings,
         Color baseColor) {
@@ -122,12 +141,15 @@ public partial class DuelView {
             return;
         }
 
-        float height = render.Definition.Height;
-        float px = render.Definition.PivotX;
-        float py = render.Definition.PivotY;
-
-        foreach (MotionTrailGhost<Texture2D> ghost in buffer) {
-            Texture2D tex = ghost.Sample.Visual;
+        foreach (MotionTrailGhost<TrailVisual> ghost in buffer) {
+            // Pivot and height come from the sampled frame, never from the current one.
+            Texture2D tex = ghost.Sample.Visual.Texture;
+            if (!GodotObject.IsInstanceValid(tex)) {
+                continue;
+            }
+            float height = ghost.Sample.Visual.Height;
+            float px = ghost.Sample.Visual.PivotX;
+            float py = ghost.Sample.Visual.PivotY;
             int texW = tex.GetWidth();
             int texH = tex.GetHeight();
             if (texW <= 0 || texH <= 0) {
