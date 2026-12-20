@@ -26,6 +26,8 @@ public partial class GameApp : Control {
             if(OS.GetCmdlineUserArgs().Any(a=>a=="--character-editor"||a.StartsWith("--frame-xy-audit=")||a.StartsWith("--multi-vfx-sound-audit=")))ShowCharacterEditor();
             if(OS.GetCmdlineUserArgs().Any(a=>a=="--video-sprite-studio"||a.StartsWith("--video-studio-image=")))ShowVideoSpriteStudio();
             if(OS.GetCmdlineUserArgs().Contains("--vfx-studio"))ShowVfxStudio();
+            if(OS.GetCmdlineUserArgs().Contains("--shader-library"))ShowShaderLibrary();
+            if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--shader-library-render=")) is{} shaderRender){ShowShaderLibrary();_=shaderLibrary!.RunRender(shaderRender["--shader-library-render=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--vfx-studio-audit=")) is{} vfxAudit){ShowVfxStudio();_=vfxStudio!.RunAudit(vfxAudit["--vfx-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--battle-wind-preview=")) is{} windAudit){ShowVfxStudio();_=vfxStudio!.RunBattleWindPreviewAudit(windAudit["--battle-wind-preview=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--aura-preview=")) is{} auraAudit){ShowVfxStudio();_=vfxStudio!.RunAuraPreviewAudit(auraAudit["--aura-preview=".Length..]);}
@@ -120,6 +122,7 @@ public partial class GameApp : Control {
         Button(nav,"Editor de personagens",ShowCharacterEditor,"CharacterEditor");
         Button(nav,"Imagem / Sprites",ShowVideoSpriteStudio,"VideoSpriteStudio");
         Button(nav,"VFX Studio",ShowVfxStudio,"VfxStudio");
+        Button(nav,"Biblioteca de Efeitos",ShowShaderLibrary,"ShaderLibrary");
         Button(nav,"Sprites & HUD (SAM)",ShowHudKitStudio,"HudKitStudio");
         Button(nav,"Mapas Parallax",ShowMapParallaxStudio,"MapParallaxStudio");
         nav.AddChild(new Control{SizeFlagsVertical=SizeFlags.ExpandFill});
