@@ -46,19 +46,32 @@ public static class SpriteSourceMetadata {
         float footPivotX=Math.Clamp((float)((center-solid.Position.X)/Math.Max(1,solid.Size.X)),.15f,.85f);
         return (solid,footPivotX,footUsed);
     }
+    // Read on the main thread, Prime from the battle loading screen's workers.
+    private static readonly object gate=new();
+    public static string FullPath(string resource)=>resource.StartsWith("res://",StringComparison.Ordinal)?ProjectSettings.GlobalizePath(resource):Path.GetFullPath(resource);
     public static SpriteSourceInfo Read(string resource) {
-        string path=resource.StartsWith("res://",StringComparison.Ordinal)?ProjectSettings.GlobalizePath(resource):Path.GetFullPath(resource);
+        string path=FullPath(resource);
         long now=System.Diagnostics.Stopwatch.GetTimestamp();
-        if(entries.TryGetValue(path,out var known)&&now-known.CheckedTick<StatTtlTicks){Hits++;return known.Info;}
+        (SpriteSourceInfo Info,long CheckedTick) known;bool found;
+        lock(gate){found=entries.TryGetValue(path,out known);}
+        if(found&&now-known.CheckedTick<StatTtlTicks){Hits++;return known.Info;}
         var file=new FileInfo(path);
-        if(!file.Exists){entries.Remove(path);throw new FileNotFoundException("Sprite ausente.",path);}
+        if(!file.Exists){lock(gate)entries.Remove(path);throw new FileNotFoundException("Sprite ausente.",path);}
         long modified=file.LastWriteTimeUtc.Ticks,length=file.Length;
-        if(known.Info.Width>0&&known.Info.Modified==modified&&known.Info.Length==length){entries[path]=(known.Info,now);Hits++;return known.Info;}
+        if(known.Info.Width>0&&known.Info.Modified==modified&&known.Info.Length==length){lock(gate)entries[path]=(known.Info,now);Hits++;return known.Info;}
         using var image=Image.LoadFromFile(path);
         if(image.IsEmpty())throw new InvalidDataException("Não foi possível decodificar o sprite: "+resource);
+        var value=Analyze(image,modified,length);
+        lock(gate)entries[path]=(value,now);Decodes++;return value;
+    }
+    /// <summary>Pure analysis of an already decoded image (safe on worker threads).</summary>
+    public static SpriteSourceInfo Analyze(Image image,long modified,long length){
         var used=image.GetUsedRect();
         var (solid,footPivotX,footUsed)=ComputeSolidMetrics(image,used);
-        var value=new SpriteSourceInfo(image.GetWidth(),image.GetHeight(),used,modified,length,footPivotX,solid,footUsed);
-        entries[path]=(value,now);Decodes++;return value;
+        return new SpriteSourceInfo(image.GetWidth(),image.GetHeight(),used,modified,length,footPivotX,solid,footUsed);
+    }
+    /// <summary>Stores metadata computed elsewhere (the loading screen) so the duel never decodes this PNG again.</summary>
+    public static void Prime(string resource,SpriteSourceInfo info){
+        lock(gate)entries[FullPath(resource)]=(info,System.Diagnostics.Stopwatch.GetTimestamp());
     }
 }

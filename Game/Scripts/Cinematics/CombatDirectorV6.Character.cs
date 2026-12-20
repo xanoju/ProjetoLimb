@@ -100,7 +100,7 @@ public partial class CombatDirectorV6 {
         if(!CharacterDirty&&File.Exists(path)){status.Text="Ficha já salva; nenhuma alteração pendente.";RefreshCharacterSummary();return;}
         characterDocument["combat_director"]=new JsonObject{["version"]=1,["revision"]=DateTime.UtcNow.ToString("O")};
         if(File.Exists(path)){string history=Path.Combine(Root,".history");Directory.CreateDirectory(history);File.Copy(path,Path.Combine(history,id+"-director-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffffff")+".json"),false);}
-        CharacterLibrary.Save(Root,GameRoot,characterDocument);characterSaved=characterDocument.ToJsonString();characterDiskHash=DiskHash(path);documents.Remove(id);status.Text="Ficha e animações salvas. Qualquer adversário compatível usa este perfil.";RefreshCharacterSummary();
+        CharacterLibrary.Save(Root,GameRoot,characterDocument);Threadbound.Loading.CharacterLoadManifests.Refresh(Root,id);characterSaved=characterDocument.ToJsonString();characterDiskHash=DiskHash(path);documents.Remove(id);status.Text="Ficha e animações salvas. Qualquer adversário compatível usa este perfil.";RefreshCharacterSummary();
     }
     private void SaveCharacterAs(string id,string name){
         SaveCharacterLayout();string path=CharacterLibrary.PathFor(Root,id);if(File.Exists(path))throw new InvalidDataException("Este identificador já existe.");characterDocument=characterDocument.DeepClone().AsObject();characterDocument["id"]=id;characterDocument["name"]=name;Profile.Ally.Character=id;characterDiskHash="";characterUndo.Clear();characterRedo.Clear();SaveCharacterPresentation();RefreshCharacterControls();SaveCharacterLayout();
