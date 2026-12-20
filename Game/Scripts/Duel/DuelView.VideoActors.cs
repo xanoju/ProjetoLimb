@@ -103,6 +103,12 @@ public partial class DuelView {
     private PreparedSpriteFrame PreparedFrame(string path,bool flip){
         var source=SpriteSourceMetadata.Read(path);string key=(flip?"flip:":"normal:")+path;
         if(preparedSpriteFrames.TryGetValue(key,out var cached)&&cached.Source==source&&GodotObject.IsInstanceValid(cached.Texture))return cached;
+        // Preloaded by the battle loading screen (CharacterLibrary/Loading/<id>.json); disk is the fallback.
+        if(Threadbound.Loading.SpriteMemoryCache.Cropped(path,source) is{} preloaded){
+            if(!flip)return preparedSpriteFrames[key]=new(source,ImageTexture.CreateFromImage(preloaded));
+            using var mirrored=(Image)preloaded.Duplicate();mirrored.FlipX();
+            return preparedSpriteFrames[key]=new(source,ImageTexture.CreateFromImage(mirrored));
+        }
         using var image=Image.LoadFromFile(ProjectSettings.GlobalizePath(path));
         var rect=source.Used.HasArea()?source.Used:new Rect2I(0,0,source.Width,source.Height);
         using var cropped=image.GetRegion(rect);if(flip)cropped.FlipX();

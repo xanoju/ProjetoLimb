@@ -79,7 +79,7 @@ public partial class CharacterStudio {
         try {
             if(string.IsNullOrWhiteSpace(S(doc,"id")))doc["id"]=Id("personagem");
             PreserveDocument(CharacterLibrary.PathFor(Root,S(doc,"id")));
-            CharacterLibrary.SaveDraft(Root,doc);lastSavedCharacterId=CurrentCharacterId;dirty=false;
+            CharacterLibrary.SaveDraft(Root,doc);Threadbound.Loading.CharacterLoadManifests.Refresh(Root,S(doc,"id"));lastSavedCharacterId=CurrentCharacterId;dirty=false;
             var errors=CharacterLibrary.Validate(doc,GameRoot);
             RefreshAll();
             Report(errors.Count==0?"Personagem e skills salvos e validados.":$"Ficha salva com todas as alterações ({errors.Count} pendência(s) para duelo · veja Validar ficha).");

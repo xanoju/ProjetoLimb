@@ -29,6 +29,7 @@ public partial class GameApp : Control {
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--vfx-studio-audit=")) is{} vfxAudit){ShowVfxStudio();_=vfxStudio!.RunAudit(vfxAudit["--vfx-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--battle-wind-preview=")) is{} windAudit){ShowVfxStudio();_=vfxStudio!.RunBattleWindPreviewAudit(windAudit["--battle-wind-preview=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--aura-preview=")) is{} auraAudit){ShowVfxStudio();_=vfxStudio!.RunAuraPreviewAudit(auraAudit["--aura-preview=".Length..]);}
+            if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--battle-loading-audit=")) is{} loadingAudit)_=BattleLoadingAudit(loadingAudit["--battle-loading-audit=".Length..]);
             if(OS.GetCmdlineUserArgs().Contains("--hud-kit-studio"))ShowHudKitStudio();
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--hud-kit-studio-audit=")) is{} hudKitAudit){ShowHudKitStudio();_=hudKitStudio!.RunAudit(hudKitAudit["--hud-kit-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().Contains("--map-parallax-studio"))ShowMapParallaxStudio();
@@ -51,7 +52,7 @@ public partial class GameApp : Control {
     }
     private async System.Threading.Tasks.Task Frames(int n=3){for(int i=0;i<n;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);}
     private Button FindButton(string name)=>FindChildren("*","Button",true,false).OfType<Button>().FirstOrDefault(b=>b.Name==name&&b.IsVisibleInTree())??throw new Exception("Botão ausente: "+name);
-    private async System.Threading.Tasks.Task Click(string name){var button=FindButton(name);if(button.Disabled)throw new Exception("Botão desabilitado: "+name);if(scroll.IsAncestorOf(button))scroll.EnsureControlVisible(button);await Frames();var pos=button.GetGlobalRect().GetCenter();GetViewport().PushInput(new InputEventMouseMotion{Position=pos,GlobalPosition=pos},true);GetViewport().PushInput(new InputEventMouseButton{Position=pos,GlobalPosition=pos,ButtonIndex=MouseButton.Left,Pressed=true},true);await Frames(1);GetViewport().PushInput(new InputEventMouseButton{Position=pos,GlobalPosition=pos,ButtonIndex=MouseButton.Left,Pressed=false},true);await Frames();}
+    private async System.Threading.Tasks.Task Click(string name){var button=FindButton(name);if(button.Disabled)throw new Exception("Botão desabilitado: "+name);if(scroll.IsAncestorOf(button))scroll.EnsureControlVisible(button);await Frames();var pos=button.GetGlobalRect().GetCenter();GetViewport().PushInput(new InputEventMouseMotion{Position=pos,GlobalPosition=pos},true);GetViewport().PushInput(new InputEventMouseButton{Position=pos,GlobalPosition=pos,ButtonIndex=MouseButton.Left,Pressed=true},true);await Frames(1);GetViewport().PushInput(new InputEventMouseButton{Position=pos,GlobalPosition=pos,ButtonIndex=MouseButton.Left,Pressed=false},true);await Frames();while(IsInstanceValid(battleLoading))await Frames();}
     private async System.Threading.Tasks.Task Screenshot(string name){await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);var error=GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(resultsPath,name+".png"));if(error!=Error.Ok)throw new Exception("Screenshot: "+error);}
     private async System.Threading.Tasks.Task CaptureMainMenu(string path){
         GetWindow().Size=new Vector2I(1920,1080);await Frames(10);await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
@@ -67,7 +68,7 @@ public partial class GameApp : Control {
     }
     public override void _Input(InputEvent e) {
         if(IsInstanceValid(characterStudio)||IsInstanceValid(spriteStudio)||IsInstanceValid(vfxStudio)||IsInstanceValid(hudKitStudio)||IsInstanceValid(mapParallaxStudio)||IsInstanceValid(directorV6)||IsInstanceValid(combatManager))return;
-        if(IsInstanceValid(duelView))return;
+        if(IsInstanceValid(duelView)||IsInstanceValid(battleLoading))return;
         if(e is not InputEventKey key||!key.Pressed||key.Echo)return;
         if(key.Keycode==Key.Escape){Save();ShowMain();}
     }
@@ -145,7 +146,7 @@ public partial class GameApp : Control {
         Clear("DUEL MODE 2.0 · Escolha seu lutador","Selecione BRAWLER ROBOT ou BRAWLER Replicant — o outro será automaticamente o adversário.");
         string library=ProjectSettings.GlobalizePath("res://CharacterLibrary");
         var pair=(File.Exists(CharacterLibrary.PathFor(library,BrawlerGirlId))&&File.Exists(CharacterLibrary.PathFor(library,BrawlerReplicantId)));
-        if(!pair){ShowDuel();return;}
+        if(!pair){ShowDuelWithLoading();return;}
         var row=new HBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};
         row.AddThemeConstantOverride("separation",20);content.AddChild(row);
         Texture2D? PortraitTex(System.Text.Json.Nodes.JsonObject doc){
@@ -173,14 +174,14 @@ public partial class GameApp : Control {
             col.AddChild(IAPunkWorkshopTheme.Heading(Text(name.ToUpperInvariant(),26,IAPunkTheme.Bone)));
             col.AddChild(Text($"HP {hp}  ·  Inimigo: {oppName}",16,new Color("d2b786")));
             col.AddChild(Text($"Skills: {skills}",15,Muted));
-            var play=IAPunkWorkshopTheme.Emphasize(Button(col,$"LUTAR COM {name.ToUpperInvariant()}  →",()=>{selectedDuelCharacter=id;selectedDuelEnemy=enemyId;ShowDuel();},btnName),accent);
+            var play=IAPunkWorkshopTheme.Emphasize(Button(col,$"LUTAR COM {name.ToUpperInvariant()}  →",()=>{selectedDuelCharacter=id;selectedDuelEnemy=enemyId;ShowDuelWithLoading();},btnName),accent);
             play.CustomMinimumSize=new(0,48);
         }
         FighterCard(BrawlerGirlId,BrawlerReplicantId,"DuelPickBrawlerGirl",IAPunkTile.Player);
         FighterCard(BrawlerReplicantId,BrawlerGirlId,"DuelPickBrawlerReplicant",IAPunkTile.Clash);
         Button(content,"Voltar ao menu",ShowMain,"DuelSelectBack");
     }
-    private void ShowDuel(){if(IsInstanceValid(duelView))return;string? enemyId=selectedDuelEnemy??PairedDuelEnemy(selectedDuelCharacter);duelView=new DuelView{Name="DuelMode2",PlayerCharacterId=selectedDuelCharacter,EnemyCharacterId=enemyId,CinematicOverride=selectedCinema,PracticeSelection=pendingAuthoringPractice,IsDirectorTest=directorTest is not null};pendingAuthoringPractice=null;AddChild(duelView);duelView.CombatManagerRequested+=ShowCombatManager;duelView.CharacterRequested+=id=>{var old=duelView;duelView=null;if(IsInstanceValid(old)){RemoveChild(old!);old!.QueueFree();}selectedDuelCharacter=string.IsNullOrEmpty(id)?null:id;selectedDuelEnemy=PairedDuelEnemy(selectedDuelCharacter);ShowDuel();};duelView.EditorRequested+=OpenCharacterEditor;duelView.ExitRequested+=()=>{if(ReturnToCombatDirector())return;var closing=duelView;duelView=null;if(IsInstanceValid(closing)){RemoveChild(closing!);closing!.QueueFree();}if(duelExpedition is not null)ShowDuelExpedition();else ShowMain();};}
+    private void ShowDuel(){if(IsInstanceValid(duelView))return;string? enemyId=selectedDuelEnemy??PairedDuelEnemy(selectedDuelCharacter);duelView=new DuelView{Name="DuelMode2",PlayerCharacterId=selectedDuelCharacter,EnemyCharacterId=enemyId,CinematicOverride=selectedCinema,PracticeSelection=pendingAuthoringPractice,IsDirectorTest=directorTest is not null};pendingAuthoringPractice=null;AddChild(duelView);duelView.CombatManagerRequested+=ShowCombatManager;duelView.CharacterRequested+=id=>{var old=duelView;duelView=null;if(IsInstanceValid(old)){RemoveChild(old!);old!.QueueFree();}selectedDuelCharacter=string.IsNullOrEmpty(id)?null:id;selectedDuelEnemy=PairedDuelEnemy(selectedDuelCharacter);ShowDuelWithLoading();};duelView.EditorRequested+=OpenCharacterEditor;duelView.ExitRequested+=()=>{if(ReturnToCombatDirector())return;var closing=duelView;duelView=null;if(IsInstanceValid(closing)){RemoveChild(closing!);closing!.QueueFree();}if(duelExpedition is not null)ShowDuelExpedition();else ShowMain();};}
     private void Save(){if(duelExpedition is not null)SaveDuelExpedition();}
     private void ShowMain()
     {

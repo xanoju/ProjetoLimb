@@ -26,18 +26,52 @@ public partial class DuelView
     private int slashWipeEndFrame;
     private bool dashCollisionSlashTriggered;
 
+    private static (Image Color, Image? Light)[]? prebakedSlashWipe;
+    private static readonly object slashWipeGate = new();
+
+    /// <summary>
+    /// CPU half of the slash-wipe bake (PixelFX GDScript bake + alpha clean-up). Touches no node or texture, so the
+    /// battle loading screen runs it on a worker thread; the duel then only uploads the textures.
+    /// </summary>
+    internal static void PrebakeSlashWipe()
+    {
+        lock (slashWipeGate)
+            if (prebakedSlashWipe is not null || cachedSlashWipeFrames is { Length: > 0 }) return;
+        var images = BakeSlashWipeImages();
+        lock (slashWipeGate) prebakedSlashWipe ??= images;
+    }
+
     private static void EnsureSlashWipeFrames()
     {
         if (cachedSlashWipeFrames is { Length: > 0 } known && known.All(f => GodotObject.IsInstanceValid(f.Color)))
             return;
 
+        (Image Color, Image? Light)[]? images;
+        lock (slashWipeGate) { images = prebakedSlashWipe; prebakedSlashWipe = null; }
+        images ??= BakeSlashWipeImages();
+        if (images is null)
+        {
+            cachedSlashWipeFrames = [];
+            return;
+        }
+        var result = new (Texture2D Color, Texture2D? Light)[images.Length];
+        for (int i = 0; i < images.Length; i++)
+        {
+            result[i] = (ImageTexture.CreateFromImage(images[i].Color), images[i].Light is { } light ? ImageTexture.CreateFromImage(light) : null);
+            images[i].Color.Dispose();
+            images[i].Light?.Dispose();
+        }
+        cachedSlashWipeFrames = result;
+    }
+
+    private static (Image Color, Image? Light)[]? BakeSlashWipeImages()
+    {
         var bakerScript = GD.Load<GDScript>(PixelFxBakerPath);
         var modScript = GD.Load<Script>(SlashWipeEffectPath);
         if (bakerScript is null || modScript is null)
         {
             GD.PushWarning("SlashWipe: script PixelFX não encontrado para bake.");
-            cachedSlashWipeFrames = [];
-            return;
+            return null;
         }
 
         // Preserve the cut at the edges, feather it out over the fighters.
@@ -56,12 +90,12 @@ public partial class DuelView
         var colors = baked["color"].AsGodotArray();
         var lights = baked["light"].AsGodotArray();
         int count = colors.Count;
-        var result = new (Texture2D Color, Texture2D? Light)[count];
+        var result = new (Image Color, Image? Light)[count];
 
         for (int i = 0; i < count; i++)
         {
             var srcColor = colors[i].As<Image>();
-            Texture2D colorTex;
+            Image color;
             if (srcColor is not null && !srcColor.IsEmpty())
             {
                 using var copy = (Image)srcColor.Duplicate();
@@ -78,30 +112,23 @@ public partial class DuelView
                         bytes[p + 3] = 0;
                 }
                 Feather(bytes, copy.GetWidth());
-                using var stripped = Image.CreateFromData(copy.GetWidth(), copy.GetHeight(), false, Image.Format.Rgba8, bytes);
-                colorTex = ImageTexture.CreateFromImage(stripped);
+                color = Image.CreateFromData(copy.GetWidth(), copy.GetHeight(), false, Image.Format.Rgba8, bytes);
             }
-            else
-            {
-                using var empty = Image.CreateEmpty(320, 180, false, Image.Format.Rgba8);
-                colorTex = ImageTexture.CreateFromImage(empty);
-            }
+            else color = Image.CreateEmpty(320, 180, false, Image.Format.Rgba8);
 
-            Texture2D? lightTex = null;
+            Image? lightImage = null;
             if (i < lights.Count && lights[i].VariantType == Variant.Type.Object && lights[i].As<Image>() is { } lightImg && !lightImg.IsEmpty())
             {
-                using var light = (Image)lightImg.Duplicate();
-                if (light.GetFormat() != Image.Format.Rgba8) light.Convert(Image.Format.Rgba8);
-                var bytes = light.GetData();
-                Feather(bytes, light.GetWidth());
-                light.SetData(light.GetWidth(), light.GetHeight(), false, Image.Format.Rgba8, bytes);
-                lightTex = ImageTexture.CreateFromImage(light);
+                lightImage = (Image)lightImg.Duplicate();
+                if (lightImage.GetFormat() != Image.Format.Rgba8) lightImage.Convert(Image.Format.Rgba8);
+                var bytes = lightImage.GetData();
+                Feather(bytes, lightImage.GetWidth());
+                lightImage.SetData(lightImage.GetWidth(), lightImage.GetHeight(), false, Image.Format.Rgba8, bytes);
             }
 
-            result[i] = (colorTex, lightTex);
+            result[i] = (color, lightImage);
         }
-
-        cachedSlashWipeFrames = result;
+        return result;
     }
 
     private void StartSlashWipePhase(int phase, int startFrame, int endFrame, double durationSeconds)

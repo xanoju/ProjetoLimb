@@ -77,7 +77,7 @@ public partial class GameApp {
                 if(state.Opponents.GetValueOrDefault(node.Id)==character["id"]!.GetValue<string>())picker.Select(picker.ItemCount-1);
             }
             picker.ItemSelected+=i=>{state.Opponents[node.Id]=enemies[(int)i]["id"]!.GetValue<string>();SaveDuelExpedition();};
-            Button(content,state.Battle is null?"ENTRAR NO ENCONTRO":"RETOMAR ENCONTRO SALVO",LaunchDuelExpedition,"EnterV2Encounter");
+            Button(content,state.Battle is null?"ENTRAR NO ENCONTRO":"RETOMAR ENCONTRO SALVO",()=>LoadBattle(state.Player,state.Opponents.GetValueOrDefault(node.Id),LaunchDuelExpedition),"EnterV2Encounter");
             content.AddChild(Text("O checkpoint conserva a ficha e os comandos do encontro. Sair entre rodadas permite retomar a mesma mão, RNG, HP e passivas.",16,Muted));
         }else if(node.Kind=="Rest"){
             Button(content,"Descansar · recuperar HP e sanidade",()=>{
