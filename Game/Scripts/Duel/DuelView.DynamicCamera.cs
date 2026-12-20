@@ -42,8 +42,10 @@ public partial class DuelView {
         if(cinema.ImpactAge>=duration||strength<=0)return Vector2.Zero;
         float t=Math.Clamp(cinema.ImpactAge/duration,0,1);
         float decay=(1-t)*(1-t);
-        float age=cinema.ImpactAge;
-        return new(MathF.Sin(age*92f+1.1f)*strength*decay,MathF.Cos(age*127f)*strength*.65f*decay);
+        // Directional kick along the blow (attackSide), damped spring back; small vertical drop only.
+        float dir=attackSide==0?1f:attackSide;
+        float spring=MathF.Cos(t*MathF.Tau*1.5f);
+        return new(dir*spring*strength*decay,MathF.Sin(t*MathF.Tau*1.75f+.5f)*strength*.3f*decay);
     }
     public Vector2 CurrentShakeOffset => ReferenceHudActive && clashDirector != null
         ? (ReducedMotion ? Vector2.Zero : clashDirector.ShakeOffset) : ImpactShakeOffset();

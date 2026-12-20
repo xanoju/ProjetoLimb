@@ -119,13 +119,14 @@ public partial class DuelView
             DefaultLayer(settings.Cards) && DefaultLayer(settings.Damage);
     }
 
-    // Draw on the existing buttons. Their transforms, focus and hit rectangles stay native.
+    // Draw on the existing buttons. Focus and layout stay native; only a centred Scale is animated
+    // (hover 1.04×, press 0.95×, quick spring on release). Control.Scale never changes container layout.
     private readonly List<ButtonMotion> buttonMotion = [];
 
     private sealed class ButtonMotion(Button button, bool primary)
     {
         public Button Button => button;
-        private float hover, pressure, active, disabled, flash, arrival;
+        private float hover, pressure, active, disabled, flash, arrival, release;
         private bool selected, shown;
 
         public void Confirm() => flash = 1;
@@ -135,7 +136,8 @@ public partial class DuelView
             if (!button.Visible)
             {
                 shown = selected = false;
-                hover = pressure = active = disabled = flash = arrival = 0;
+                hover = pressure = active = disabled = flash = arrival = release = 0;
+                if (button.Scale != Vector2.One) button.Scale = Vector2.One;
                 return;
             }
             var previous = (hover, pressure, active, disabled, flash, arrival);
@@ -150,12 +152,26 @@ public partial class DuelView
             }
             bool live = !button.Disabled;
             hover = Approach(hover, live && (button.IsHovered() || button.HasFocus()), 23);
-            pressure = Approach(pressure, live && button.ButtonPressed, 40);
+            bool wasPressed = pressure > .5f;
+            pressure = Approach(pressure, live && (button.ButtonPressed || button.IsPressed()), 40);
+            if (wasPressed && pressure <= .5f && !reduced) release = 1;
+            release = Math.Max(0, release - dt * 7.5f);
             active = Approach(active, live && marked, 22);
             disabled = Approach(disabled, !live, 19);
             arrival = reduced ? 1 : Math.Min(1, arrival + dt * 6);
             flash = reduced ? 0 : Math.Max(0, flash - dt * 3.6f);
             if (previous != (hover, pressure, active, disabled, flash, arrival)) button.QueueRedraw();
+            ApplyTactileScale(reduced);
+        }
+
+        private void ApplyTactileScale(bool reduced)
+        {
+            float pop = MathF.Sin(release * MathF.PI) * .025f;              // short overshoot after release
+            float k = reduced ? 1f : 1f + .04f * hover - .09f * pressure + pop;
+            k = Math.Clamp(k, .94f, 1.06f);
+            button.PivotOffset = button.Size * .5f;
+            var target = new Vector2(k, k);
+            if (button.Scale.DistanceSquaredTo(target) > 1e-7f) button.Scale = target;
         }
 
         public void Draw()
@@ -331,6 +347,7 @@ public partial class DuelView
         {
             motion.Button.Draw -= motion.Draw;
             motion.Button.Pressed -= motion.Confirm;
+            motion.Button.Scale = Vector2.One;
             motion.Button.QueueRedraw();
         }
         buttonMotion.Clear();
@@ -908,6 +925,8 @@ public partial class DuelView
         cinemaHudView.ReferenceDrag.CursorDesignPos = origin;
         cinemaHudView.ReferenceDrag.TiltRad = 0f;
         cinemaHudView.ReferenceDrag.HoveredSlotIndex = -1;
+        cinemaHudView.ReferenceDrag.StartedAt = CinematicHudView.UiNow;
+        cinemaHudView.ReferenceReturn = null;
         prevDragCursorX = origin.X;
         cinemaHudView.QueueRedraw();
     }
@@ -915,6 +934,17 @@ public partial class DuelView
     private void OnReferenceDragEnded()
     {
         if (cinemaHudView is null) return;
+        var drag = cinemaHudView.ReferenceDrag;
+        // Released outside a valid socket (or cancelled): elastic flight back to the hand instead of vanishing.
+        if (drag.Active && drag.Card is { } released && !ReducedMotion && !GetViewport().GuiIsDragSuccessful())
+            cinemaHudView.ReferenceReturn = new ReferenceReturnFlight
+            {
+                Card = released,
+                From = drag.CursorDesignPos,
+                To = drag.OriginDesignPos,
+                StartTilt = drag.TiltRad,
+                StartedAt = CinematicHudView.UiNow
+            };
         cinemaHudView.ReferenceDrag.Active = false;
         cinemaHudView.ReferenceDrag.Card = null;
         cinemaHudView.ReferenceDrag.HoveredSlotIndex = -1;

@@ -256,6 +256,8 @@ public partial class DuelView : Control {
         SyncDuelViewport();
         if (!paused&&!CinematicHolding) { double presentationDelta = delta * (Busy ? PlaybackSpeed : 1); clock += presentationDelta; age += presentationDelta; }
         if (!paused) TickYellowCollisionVfx(delta * (Busy ? PlaybackSpeed : 1));
+        TickCombatFeel(delta);
+        TickDistantFlight(delta);
         viewportScale=1;viewportOffset=Vector2.Zero;controls.Scale=Vector2.One;controls.Position=Vector2.Zero;
         if (!paused) focusAmount = Mathf.Lerp(focusAmount, focus ? 1 : 0, (float)Math.Min(1, delta * 7));
         TickCinemaHud((float)delta);TickDirector(delta);TickCinematic(delta);if(!paused)TickSlashWipe(delta);long hudStarted=System.Diagnostics.Stopwatch.GetTimestamp();UpdateResponsiveHud();UpdateCinemaHud();if(IsToolPreview&&PreviewStopAfterDash&&cinema.Phase=="Combat"){PreviewStopAfterDash=false;paused=true;}hudUpdateMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(hudStarted).TotalMilliseconds;

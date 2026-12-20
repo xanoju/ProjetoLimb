@@ -242,17 +242,23 @@ public partial class ClashDirector : Node
 
         if (reducedMotion) return;
 
-        // 3. Hitstop (SpeedScale=0 on rigs and VFX only; Engine.TimeScale stays 1.0)
-        StartHitstop(hitstopMs);
+        // 3. Hitstop (SpeedScale=0 on rigs and VFX only; Engine.TimeScale stays 1.0).
+        //    Presentation-only clamp to 4–6 frames @60fps: coin clashes are crisp (4f), the winner's
+        //    decisive strike holds 5f and the final/heavy blow 6f. Core's suggested value is the upper hint.
+        int frameMs = isClash ? 67 : heavy ? 100 : 84;
+        StartHitstop(Math.Clamp(hitstopMs, 67, frameMs));
 
-        // 4. Micro Zoom Punch (instant jump, smooth return in 0.18s)
-        float punchMultiplier = Math.Clamp(1f + (targetZoom - 1.12f) * 0.45f, 1.05f, 1.22f);
+        // 4. Zoom punch: 5–12% effective framing push (reference HUD attenuates ×0.76),
+        //    instant on contact and an elastic (back-out) settle back to the base framing.
+        float punchMultiplier = isClash
+            ? Math.Clamp(1f + (targetZoom - 1.12f) * 0.45f, 1.075f, 1.10f)
+            : heavy ? 1.155f : 1.12f;
         if (!SuppressVfxSpawn)
         {
-            StartZoomPunch(punchMultiplier, 0.18f);
+            StartZoomPunch(punchMultiplier, heavy ? 0.42f : 0.34f);
 
-            // 5. Screen Shake (6..12px decaying over 0.15s)
-            StartShake(heavy ? 12f : 9f, 0.15f);
+            // 5. Directional screen shake weighted by blow: coin clash 7px, strike 10px, heavy 14px.
+            StartShake(isClash ? 7f : heavy ? 14f : 10f, heavy ? 0.22f : 0.16f);
         }
 
         // 6. Cumulative persistent pushback on defender (except on ties, or when the sliding ruler handles exact +1 -> +2 drag)
@@ -276,11 +282,11 @@ public partial class ClashDirector : Node
         shakeDirection = dir;
         Overlay.PulseImpact(isClash ? 48 : 64, dir, heavy: false);
         if (reducedMotion) return;
-        StartHitstop(65);
+        StartHitstop(67);
         if (!SuppressVfxSpawn)
         {
-            StartZoomPunch(1.10f, 0.14f);
-            StartShake(9f, 0.12f);
+            StartZoomPunch(1.075f, 0.24f);
+            StartShake(8f, 0.12f);
         }
     }
 
@@ -511,7 +517,8 @@ public partial class ClashDirector : Node
         zoomTween?.Kill();
         ZoomPunchScale = peakScale;
         if (peakScale > PeakZoomPunch) PeakZoomPunch = peakScale;
-        zoomTween = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        // Back-out: settles slightly past the base framing (≈ -1.5% of the punch) and springs back.
+        zoomTween = CreateTween().SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
         zoomTween.TweenMethod(Callable.From<float>(z => ZoomPunchScale = z), peakScale, 1f, returnSeconds);
     }
 

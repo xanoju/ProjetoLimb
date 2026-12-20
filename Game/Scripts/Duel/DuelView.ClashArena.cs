@@ -133,19 +133,43 @@ public partial class DuelView {
         if(CinemaEnabled){var framing=FrameCinematic();cameraFrame=new(framing.X,framing.Zoom);cinemaCenterY=framing.Y;}
         if (clashDirector is not null && !ReducedMotion)
         {
-            float zoomFactor = clashDirector.ZoomPunchScale;
-            Vector2 shift = clashDirector.ShakeOffset;
-            if (ReferenceHudActive)
+            var baseFrame = cameraFrame;
+            float baseCenterY = cinemaCenterY;
+            float requested = clashDirector.ZoomPunchScale;
+            // The punch never crops a fighter: back the push off until both bodies stay fully framed.
+            for (int attempt = 0; attempt < 6; attempt++)
             {
-                // Keep contact anchored as the lens moves in. A shake is measured in screen units.
-                zoomFactor = 1f + (zoomFactor - 1f) * .76f;
-                shift /= Math.Max(1f, cameraFrame.Zoom * zoomFactor);
-                if (ContactPulse > 0f)
-                    shift += (contactWorld - new Vector2(cameraFrame.Center, cinemaCenterY)) * (1f - 1f / zoomFactor);
+                ApplyImpactLens(baseFrame, baseCenterY, requested);
+                if (requested <= 1f || FightersFullyFramed()) break;
+                requested = 1f + (requested - 1f) * .6f;
             }
-            cameraFrame = new(cameraFrame.Center + shift.X, cameraFrame.Zoom * zoomFactor);
-            cinemaCenterY += shift.Y;
         }
+    }
+
+    private void ApplyImpactLens(DuelCameraFrame baseFrame, float baseCenterY, float punch)
+    {
+        float zoomFactor = punch;
+        Vector2 shift = clashDirector!.ShakeOffset;
+        if (ReferenceHudActive)
+        {
+            // Keep contact anchored as the lens moves in. A shake is measured in screen units.
+            zoomFactor = 1f + (zoomFactor - 1f) * .76f;
+            shift /= Math.Max(1f, baseFrame.Zoom * zoomFactor);
+            if (ContactPulse > 0f)
+                shift += (contactWorld - new Vector2(baseFrame.Center, baseCenterY)) * (1f - 1f / zoomFactor);
+        }
+        cameraFrame = new(baseFrame.Center + shift.X, baseFrame.Zoom * zoomFactor);
+        cinemaCenterY = baseCenterY + shift.Y;
+    }
+
+    private bool FightersFullyFramed()
+    {
+        if (arenaPlacement is null) return true;
+        var screen = arenaRect.Grow(1);
+        foreach (var b in new[] { arenaPlacement.Player.Bounds, arenaPlacement.Enemy.Bounds })
+            if (!screen.HasPoint(ArenaPoint(new(b.Left, b.Top))) || !screen.HasPoint(ArenaPoint(new(b.Right, b.Bottom))))
+                return false;
+        return true;
     }
     private Vector2 WeaponPoint(bool player, bool hilt) {
         if(!hilt&&ContactSample(player?"player":"enemy","offense",false) is{} contact&&contact.Explicit){var p=player?arenaPlacement.Player:arenaPlacement.Enemy;return new(p.X+contact.Local.X,p.Y+contact.Local.Y);}

@@ -290,8 +290,18 @@ public partial class DuelView
                 maxExplicitPrep = Math.Max(maxExplicitPrep, CharacterAnimationProfile.DashPrepEndFraction(dashAnim));
             }
         }
-        return hasExplicitPrep ? Math.Clamp((float)maxExplicitPrep, 0.08f, 0.16f) : 0.08f;
+        // Without authored prep frames a short procedural wind-up (pull-back + crouch) owns the first 14%.
+        return hasExplicitPrep ? Math.Clamp((float)maxExplicitPrep, 0.08f, 0.16f) : ProceduralWindupEnabled ? 0.14f : 0.08f;
     }
+
+    private bool ProceduralWindupEnabled => !ReducedMotion;
+
+    /// <summary>World-unit pull-back used as Startup when the dash clip has no authored prep frame.</summary>
+    private float ProceduralWindupDistance => Math.Clamp(rulerStepW * 0.22f, 14f, 36f);
+
+    private bool HasAuthoredDashPrep(string actor) =>
+        editorVisuals?.TryGetValue(actor + "_dash", out var a) == true
+        && a["frames"] is JsonArray fs && fs.Count > 0 && CharacterAnimationProfile.IsPrepFrame(fs[0]);
 
     private float ComputeDashCollideProgress() => 0.95f;
 
@@ -318,7 +328,10 @@ public partial class DuelView
             }
         }
 
-        float prepX = prepSlot != 0 ? RulerSlotX(ActiveRulerCenterX, player ? homeSlot + prepSlot : homeSlot - prepSlot) : startX;
+        bool proceduralWindup = ProceduralWindupEnabled && !HasAuthoredDashPrep(actor);
+        float windupX = startX + (player ? -1f : 1f) * ProceduralWindupDistance;
+        float prepX = prepSlot != 0 ? RulerSlotX(ActiveRulerCenterX, player ? homeSlot + prepSlot : homeSlot - prepSlot)
+            : proceduralWindup ? windupX : startX;
         const float DashContactGapPx = 12f; // ~6 px each side of +0 (a few millimeters before sprites touch)
         float frontExtent = DashFrontExtent(player);
         float rawCollideX = player
@@ -334,8 +347,10 @@ public partial class DuelView
 
         if (progress < prepEnd)
         {
-            if (prepSlot == 0) return startX;
             float uPrep = Math.Clamp(progress / Math.Max(0.01f, prepEnd), 0f, 1f);
+            if (prepSlot == 0 && proceduralWindup)
+                return Mathf.Lerp(startX, windupX, 1f - (1f - uPrep) * (1f - uPrep)); // ease-out pull-back
+            if (prepSlot == 0) return startX;
             return Mathf.Lerp(startX, prepX, uPrep * uPrep * (3f - 2f * uPrep));
         }
         if (progress < collideAt)

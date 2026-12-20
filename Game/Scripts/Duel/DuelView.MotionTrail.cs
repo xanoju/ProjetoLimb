@@ -58,18 +58,22 @@ public partial class DuelView {
             ? enemyRender.Texture
             : null;
 
+        // Evaluated every tick (not short-circuited) so the teleport guard always sees the previous position.
+        bool playerStrikeTrail = WinnerStrikeForcesTrail(true) && !IsClashHitstop;
+        bool enemyStrikeTrail = WinnerStrikeForcesTrail(false) && !IsClashHitstop;
+
         playerMotionTrail.Step(
             scaledDt,
             clock,
             arenaPlacement.Player.X,
             arenaPlacement.Player.Y,
             playerRender.Angle,
-            playerRender.Pose.ScaleX,
-            playerRender.Pose.ScaleY,
+            playerRender.Pose.ScaleX * CombatFeelScale(true).X,
+            playerRender.Pose.ScaleY * CombatFeelScale(true).Y,
             false,
             playerTex,
             settings,
-            forceDashEmit);
+            forceDashEmit || playerStrikeTrail);
 
         enemyMotionTrail.Step(
             scaledDt,
@@ -77,12 +81,12 @@ public partial class DuelView {
             arenaPlacement.Enemy.X,
             arenaPlacement.Enemy.Y,
             enemyRender.Angle,
-            enemyRender.Pose.ScaleX,
-            enemyRender.Pose.ScaleY,
+            enemyRender.Pose.ScaleX * CombatFeelScale(false).X,
+            enemyRender.Pose.ScaleY * CombatFeelScale(false).Y,
             false,
             enemyTex,
             settings,
-            forceDashEmit);
+            forceDashEmit || enemyStrikeTrail);
 
         wasInDash = inDash;
         PeakMotionTrailGhosts = Math.Max(PeakMotionTrailGhosts, ActiveMotionTrailGhosts);

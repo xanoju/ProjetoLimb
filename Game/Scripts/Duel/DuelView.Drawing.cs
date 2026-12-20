@@ -40,7 +40,7 @@ public partial class DuelView {
         if(!litOn)DrawFighterShadows();
         if(motionTrailOverlay is null)DrawMotionTrailsOn(this);
         Fighter(true,displayed.Player);Fighter(false,displayed.Enemy);
-        if(frontVfxAdditiveOverlay is null)DrawYellowCollisionVfxOn(this);
+        if(frontVfxAdditiveOverlay is null){DrawYellowCollisionVfxOn(this);DrawDirectionalHitFxOn(this);}
         if(catalog.Policy!="threadbound-v2"){DrawChoreography();DrawClashReactions();DrawImpact();DrawV6Effects();}
         base.DrawSetTransform(Vector2.Zero);
         if(!litOn)DrawArenaForeground();
@@ -95,7 +95,8 @@ public partial class DuelView {
         if (catalog.Policy != "threadbound-v2" && clock - impactTime < .1 && attackSide != (player ? 1 : -1)) tint = new Color(1.6f, 1.3f, 1.2f);
         LocalTransform(Vector2.Zero, 0, Vector2.One);
         float lean = render.Angle;
-        Vector2 scales = new(pose.ScaleX, pose.ScaleY);
+        Vector2 scales = new Vector2(pose.ScaleX, pose.ScaleY) * CombatFeelScale(player);
+        tint = CombatFeelTint(player, tint);
         if (!LitActive) {
             if (catalog.Policy != "threadbound-v2" && !ReducedMotion && pose.Trail > .2) for (int ghost = 3; ghost >= 1; ghost--) {
                 ArenaTransform(new Vector2(x - facing * ghost * 12, floor), lean, scales);

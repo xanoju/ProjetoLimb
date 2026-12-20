@@ -20,6 +20,20 @@ internal sealed class ReferenceDragState
     internal Vector2 CursorDesignPos { get; set; }
     internal float TiltRad { get; set; }
     internal int HoveredSlotIndex { get; set; } = -1;
+    /// <summary>Real-time seconds when the card was picked up (drives the smooth lift).</summary>
+    internal double StartedAt { get; set; }
+}
+
+/// <summary>Card released outside a valid socket: flies back to its hand slot with an elastic ease-out.</summary>
+internal sealed class ReferenceReturnFlight
+{
+    internal const double Seconds = .34;
+    internal IAPunkHandCard Card { get; init; } = null!;
+    internal Vector2 From { get; init; }
+    internal Vector2 To { get; init; }
+    internal float StartTilt { get; init; }
+    internal double StartedAt { get; init; }
+    internal float Progress(double now) => (float)Math.Clamp((now - StartedAt) / Seconds, 0, 1);
 }
 
 public partial class CinematicHudView
@@ -35,6 +49,9 @@ public partial class CinematicHudView
     internal float[] ReferenceSlotSnapProgress { get; set; } = new float[4];
     internal List<ReferenceSocketSnapVfx> ReferenceSnapEffects { get; } = [];
     internal ReferenceDragState ReferenceDrag { get; } = new();
+    internal ReferenceReturnFlight? ReferenceReturn { get; set; }
+    internal static double UiNow => Time.GetTicksUsec() / 1_000_000.0;
+    internal bool ReferenceReturnActive => ReferenceReturn is { } rf && rf.Progress(UiNow) < 1f;
     internal CinemaPassiveData[] ReferencePassives { get; set; } = [];
     internal int ReferenceHoveredPassiveIndex { get; set; } = -1;
     internal bool ReferenceReducedMotion { get; set; }
@@ -190,6 +207,8 @@ public partial class CinematicHudView
                 offset += new Vector2(-climb * (52 + fan * 32), climb * 204 - 16 * seat);
                 Rect2 shiftedRect = new(slotRect.Position + offset, slotRect.Size);
                 bool beingDragged = dragActive && ReferenceDrag.Payload == "card:" + card.CardId;
+                if (!dragActive && ReferenceReturn is { } back && back.Card.CardId == card.CardId && back.Progress(UiNow) < 1f)
+                    return; // the returning card is drawn in flight and seats itself on landing
                 if (beingDragged)
                 {
                     IAPunkBattleArt.At(this, traySpace);
@@ -377,7 +396,10 @@ public partial class CinematicHudView
 
                 bool overSlot = ReferenceDrag.HoveredSlotIndex >= 0;
                 Vector2 cardSz = new(166f, 174f);
-                Rect2 dragRect = new(cursor - cardSz * 0.5f, cardSz);
+                // Lift: ease-out over 0.14 s — the card rises toward the player, its shadow drops and spreads.
+                float liftT = ReferenceReducedMotion ? 1f : (float)Math.Clamp((UiNow - ReferenceDrag.StartedAt) / .14, 0, 1);
+                float lift = 1f - (1f - liftT) * (1f - liftT);
+                Rect2 dragRect = new(cursor - cardSz * 0.5f + new Vector2(0f, -7f * lift), cardSz);
                 IAPunkBattleArt.Card(
                     this, traySpace, dragRect,
                     Math.Max(1, ReferenceDrag.HoveredSlotIndex + 1),
@@ -389,8 +411,8 @@ public partial class CinematicHudView
                     style: dragCard.Visual,
                     skillArt: dragCard.SkillArt,
                     rotation: ReferenceDrag.TiltRad,
-                    scaleBoost: overSlot ? 0.78f : 1.06f,
-                    shadowAlpha: 0.55f);
+                    scaleBoost: overSlot ? 0.78f : 1f + .07f * lift,
+                    shadowAlpha: overSlot ? 0.4f : 0.25f + 0.35f * lift);
 
                 if (overSlot)
                 {
@@ -403,6 +425,30 @@ public partial class CinematicHudView
                     DrawPolyline([new(targetBox.Position.X, targetBox.End.Y - bLen), new(targetBox.Position.X, targetBox.End.Y), new(targetBox.Position.X + bLen, targetBox.End.Y)], bCol, 3.5f, true);
                     DrawPolyline([new(targetBox.End.X - bLen, targetBox.End.Y), targetBox.End, new(targetBox.End.X, targetBox.End.Y - bLen)], bCol, 3.5f, true);
                 }
+            }
+        }
+
+        if (ReferenceReturn is { } flight && !ReferenceDrag.Active)
+        {
+            float t = flight.Progress(UiNow);
+            if (t >= 1f) ReferenceReturn = null;
+            else
+            {
+                // Back-out: crosses the slot a hair, then settles — reads as an elastic tug home.
+                const float c1 = 1.35f, c3 = c1 + 1f;
+                float u = t - 1f;
+                float ease = 1f + c3 * u * u * u + c1 * u * u;
+                Vector2 pos = flight.From.Lerp(flight.To, ease);
+                Vector2 cardSz = new(166f, 174f);
+                IAPunkBattleArt.Card(
+                    this, traySpace, new Rect2(pos - cardSz * .5f, cardSz), 1,
+                    flight.Card.Name, flight.Card.Coins, false, false,
+                    flight.Card.Power > 0 ? flight.Card.Power : null, flight.Card.Faces,
+                    alpha: layout.TrayAlpha,
+                    style: flight.Card.Visual, skillArt: flight.Card.SkillArt,
+                    rotation: flight.StartTilt * (1f - t) * (1f - t),
+                    scaleBoost: 1.07f - .07f * t,
+                    shadowAlpha: .55f * (1f - t));
             }
         }
 

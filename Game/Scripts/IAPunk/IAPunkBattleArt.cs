@@ -247,6 +247,13 @@ internal static partial class IAPunkBattleArt
     private static StyleBoxFlat Rounded(Color color) =>
         new() { BgColor = color, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
 
+    /// <summary>Textured cut-out with an arbitrary (HDR-capable) modulate: flash above 1, cold grey to drain colour.</summary>
+    private static void PaintTinted(CanvasItem canvas, Cutout part, Color tint)
+    {
+        if (Atlas is { } atlas)
+            canvas.DrawPolygon(part.Points, new[] { tint }, part.Uvs, atlas);
+    }
+
     private static void Paint(CanvasItem canvas, Cutout part, float alpha = 1)
     {
         if (Atlas is { } atlas)
@@ -327,10 +334,20 @@ internal static partial class IAPunkBattleArt
     private static void BurstCoin(CanvasItem canvas, IAPunkHudSpace space, Vector2 center, bool heads, float t)
     {
         var pieces = heads ? HeadShards : TailShards;
+        // Micro-shake: the icon jolts for ~50 ms before the pieces separate (deterministic, no RNG).
+        float jolt = Math.Max(0f, 1f - t / .16f);
+        center += new Vector2(MathF.Sin(t * 190f), MathF.Cos(t * 147f) * .6f) * 5.5f * jolt * jolt;
+        float hold = Mathf.SmoothStep(0f, .14f, t);          // pieces hug the coin, then burst
         float fly = 1 - MathF.Pow(1 - t, 3);
+        fly *= hold;
         float fade = 1 - Mathf.SmoothStep(.46f, 1, t);
         var fire = new Color("ff6227");
         var hot = new Color("ffec94");
+        // White-hot at the break, back to the face colours, then drained to cold grey while fading out.
+        float whiteHot = 1f - Mathf.SmoothStep(0f, .12f, t);
+        float drain = Mathf.SmoothStep(.22f, .75f, t);
+        var pieceTint = Colors.White.Lerp(new Color(.56f, .58f, .64f), drain) * (1f + .9f * whiteHot);
+        pieceTint.A = fade;
         canvas.DrawCircle(center, 55 + fly * 34, new Color(fire, .4f * fade));
         canvas.DrawCircle(center, 12 + fly * 93, new Color(hot, fade), false, 2 + 7 * fade, true);
         for (int i = 0; i < pieces.Length; i++)
@@ -339,8 +356,8 @@ internal static partial class IAPunkBattleArt
             var pos = center + dir * (30 + fly * (53 + i * 17 % 46)) + Vector2.Down * (32 * t * t);
             canvas.DrawSetTransform(space.Point(pos), (i % 2 == 0 ? 1 : -1) * t * (2 + i % 4),
                 Vector2.One * space.Scale * (1 - .78f * t));
-            Paint(canvas, pieces[i], fade);
-            canvas.DrawPolyline(pieces[i].Points, new Color(hot, fade), 2, true);
+            PaintTinted(canvas, pieces[i], pieceTint);
+            canvas.DrawPolyline(pieces[i].Points, new Color(hot.Lerp(new Color(.7f, .72f, .78f), drain), fade * (1f - .5f * drain)), 2, true);
         }
         At(canvas, space);
         for (int i = 0; i < 22; i++)
@@ -390,7 +407,10 @@ internal static partial class IAPunkBattleArt
                 float sign = i == 0 ? -1 : 1;
                 var offset = new Vector2(gap, gap * .78f) * sign;
                 canvas.DrawSetTransform(space.Point(center + offset), sign * .09f * burst, Vector2.One * space.Scale * .91f);
-                Paint(canvas, halves[i], (.54f + .4f * burst) * alpha);
+                // Settled halves stay readable but drained (cold grey) so the loser reads at a glance.
+                var drained = Colors.White.Lerp(new Color(.6f, .62f, .68f), 1f - burst);
+                drained.A = (.54f + .4f * burst) * alpha;
+                PaintTinted(canvas, halves[i], drained);
                 canvas.DrawPolyline(Seam, new Color("ff7955", alpha), 3.4f, true);
             }
             At(canvas, space);

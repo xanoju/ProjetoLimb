@@ -53,6 +53,7 @@ public partial class DuelView
             Atmosphere = litAtmosphere
         };
         AddChild(duelLitStage);
+        CreateDistantFlightOverlay();
 
         backEffectsOverlay = new DuelDrawOverlay
         {
@@ -501,6 +502,8 @@ public partial class DuelView
             if (catalog.Policy != "threadbound-v2" && clock - impactTime < .1 && attackSide != (player ? 1 : -1))
                 tint = new Color(1.6f, 1.3f, 1.2f);
             tint.A *= CharacterTransitionAlpha(player);
+            tint = CombatFeelTint(player, tint);
+            Vector2 feel = CombatFeelScale(player);
 
             string actor = player ? "player" : "enemy";
             string spritePath = "";
@@ -533,8 +536,8 @@ public partial class DuelView
                 flippedPixels,
                 ArenaPoint(new Vector2(place.X, place.Y)),
                 render.Angle,
-                ratio * pose.ScaleX * worldToScreen,
-                ratio * pose.ScaleY * worldToScreen,
+                ratio * pose.ScaleX * feel.X * worldToScreen,
+                ratio * pose.ScaleY * feel.Y * worldToScreen,
                 px,
                 py,
                 tint,
@@ -640,7 +643,10 @@ public partial class DuelView
         if (enemyRender is not null)
             DrawCharacterVfxOn(surface, false, enemyRender, arenaPlacement.Enemy, front: front, additivePass: true);
         if (front)
+        {
             DrawYellowCollisionVfxOn(surface);
+            DrawDirectionalHitFxOn(surface);
+        }
     }
 
     private void DrawLitHudOverlay(CanvasItem surface)

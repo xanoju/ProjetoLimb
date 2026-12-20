@@ -212,6 +212,8 @@ public partial class DuelView
         PrepareArenaRender();
         clashDirector.TriggerIntegratedImpact(isClash, attackerIsPlayer, ComputeClashScreenPoint(isClash, attackerIsPlayer, isTie), ReducedMotion, isTie);
         SpawnYellowCollisionVfx(isClash, attackerIsPlayer, isTie, heavy: !isClash);
+        if (!isPassive && clashDirector.SuppressVfxSpawn != true)
+            TriggerCombatFeel(isClash, attackerIsPlayer, isTie, heavy: !isClash && step.Finisher, contactWorld);
     }
 
     private void EndClashChoreography() => clashDirector?.BeginReset(0.30f);
@@ -220,5 +222,6 @@ public partial class DuelView
     {
         clashDirector?.ResetImmediate();
         ClearYellowCollisionVfx();
+        ResetCombatFeel();
     }
 }

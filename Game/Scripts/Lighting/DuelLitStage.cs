@@ -208,6 +208,35 @@ public partial class DuelLitStage : Node2D
         Update(terrainPass);
     }
 
+    /// <summary>
+    /// ZIndex of the first background draw of a parallax layer (one layer can emit several tiled draws,
+    /// so Z is per draw, not per layer). Null when the layer is not drawn this frame.
+    /// </summary>
+    public int? BackgroundLayerZ(string layerId)
+    {
+        for (int i = 0; i < bgDraws.Count; i++)
+            if (bgDraws[i].LayerId == layerId) return -30 + i;
+        return null;
+    }
+
+    /// <summary>
+    /// Plane separation while in combat: distant planes go cooler and softer (lower value) so the
+    /// fighters' silhouettes and the floor they stand on keep the contrast. Floor and fighters untouched.
+    /// </summary>
+    private Color DepthFocus(ParallaxLayerDraw d)
+    {
+        if (framing <= .001f || d.IsWorldFloorLocked) return Colors.White;
+        Color cool = d.LayerId switch
+        {
+            "sky" => new Color(.86f, .9f, 1f),
+            "far_skyline" => new Color(.8f, .85f, .98f),
+            "mid_hangar" or "mid_structures" => new Color(.86f, .89f, .98f),
+            "fg_framing" => new Color(.78f, .8f, .88f),
+            _ => Colors.White
+        };
+        return Colors.White.Lerp(cool, framing);
+    }
+
     private Color OutdoorTint(ParallaxLayerDraw d)
     {
         bool moon = Atmosphere.SkyLight == "moon";
@@ -339,7 +368,7 @@ public partial class DuelLitStage : Node2D
                 "mid_hangar" or "mid_structures" => new Color(0.83f, 0.81f, 0.88f, 1f),
                 _ => Colors.White
             };
-            sp.Modulate = d.Tint * depthTint * arenaGrade;
+            sp.Modulate = d.Tint * depthTint * arenaGrade * DepthFocus(d);
 
             float sx = d.DestRect.Size.X / Math.Max(1f, d.SourceRect.Size.X);
             float sy = d.DestRect.Size.Y / Math.Max(1f, d.SourceRect.Size.Y);
