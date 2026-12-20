@@ -56,6 +56,7 @@ public partial class DuelView {
         backVfxAdditiveOverlay?.QueueRedraw();
         frontVfxAdditiveOverlay?.QueueRedraw();
         hudCoinsOverlay?.QueueRedraw();
+        hpPulseOverlay?.QueueRedraw();
         slashWipeColorOverlay?.QueueRedraw();
         slashWipeLightOverlay?.QueueRedraw();
         CaptureRenderedFrame();SampleCinematicAudit();SampleDynamicAudit();
