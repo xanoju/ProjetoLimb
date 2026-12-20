@@ -33,6 +33,8 @@ public partial class GameApp : Control {
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--hud-kit-studio-audit=")) is{} hudKitAudit){ShowHudKitStudio();_=hudKitStudio!.RunAudit(hudKitAudit["--hud-kit-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().Contains("--map-parallax-studio"))ShowMapParallaxStudio();
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--map-parallax-studio-audit=")) is{} mapAudit){ShowMapParallaxStudio();_=mapParallaxStudio!.RunAudit(mapAudit["--map-parallax-studio-audit=".Length..]);}
+            if(OS.GetCmdlineUserArgs().Contains("--bone-rig-studio"))ShowBoneRigStudio();
+            if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--bone-rig-studio-audit=")) is{} boneRigAudit){ShowBoneRigStudio();_=boneRigStudio!.RunAudit(boneRigAudit["--bone-rig-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--lit-skills-audit=")) is{} litAudit)_=RunLitSkillsAudit(litAudit["--lit-skills-audit=".Length..]);
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--mosaic-transition-audit=")) is{} mosaicAudit)_=RunMosaicTransitionAudit(mosaicAudit["--mosaic-transition-audit=".Length..]);
             if(OS.GetCmdlineUserArgs().Contains("--editor-duel-audit"))_=EditorDuelAccessAudit();
@@ -66,7 +68,7 @@ public partial class GameApp : Control {
         return ProjectSettings.GlobalizePath("res://../PrivateReview/" + run);
     }
     public override void _Input(InputEvent e) {
-        if(IsInstanceValid(characterStudio)||IsInstanceValid(spriteStudio)||IsInstanceValid(vfxStudio)||IsInstanceValid(hudKitStudio)||IsInstanceValid(mapParallaxStudio)||IsInstanceValid(directorV6)||IsInstanceValid(combatManager))return;
+        if(IsInstanceValid(characterStudio)||IsInstanceValid(spriteStudio)||IsInstanceValid(vfxStudio)||IsInstanceValid(hudKitStudio)||IsInstanceValid(mapParallaxStudio)||IsInstanceValid(boneRigStudio)||IsInstanceValid(directorV6)||IsInstanceValid(combatManager))return;
         if(IsInstanceValid(duelView))return;
         if(e is not InputEventKey key||!key.Pressed||key.Echo)return;
         if(key.Keycode==Key.Escape){Save();ShowMain();}
@@ -121,6 +123,7 @@ public partial class GameApp : Control {
         Button(nav,"VFX Studio",ShowVfxStudio,"VfxStudio");
         Button(nav,"Sprites & HUD (SAM)",ShowHudKitStudio,"HudKitStudio");
         Button(nav,"Mapas Parallax",ShowMapParallaxStudio,"MapParallaxStudio");
+        Button(nav,"Rig de Bones",ShowBoneRigStudio,"BoneRigStudio");
         nav.AddChild(new Control{SizeFlagsVertical=SizeFlags.ExpandFill});
         var hintsPanel=new PanelContainer();hintsPanel.AddThemeStyleboxOverride("panel",IAPunkTheme.InkedWell(horizontal:10,vertical:8));nav.AddChild(hintsPanel);
         var hintsCol=new VBoxContainer();hintsCol.AddThemeConstantOverride("separation",4);hintsPanel.AddChild(hintsCol);
