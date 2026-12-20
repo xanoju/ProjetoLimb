@@ -71,6 +71,7 @@ public partial class CinematicHudView
 
     private void DrawReference(CinemaHudData data)
     {
+        pulseDocks[0] = pulseDocks[1] = null;
         var layout = ReferenceLayout;
         var space = layout.BaseSpace;
         var topSpace = layout.TopSpace;
@@ -132,6 +133,7 @@ public partial class CinematicHudView
             IAPunkBattleArt.At(this, traySpace);
             IAPunkBattleArt.IndustrialTray(this);
             IAPunkBattleArt.FighterDock(this, traySpace, true, data);
+            pulseDocks[0] = (traySpace, Math.Clamp(data.PlayerHp / (float)Math.Max(1, data.PlayerMax), 0f, 1f));
 
             int actionLimit = Math.Clamp(ReferenceActionLimit, 1, 4);
             bool dragActive = ReferenceDrag.Active;
@@ -246,6 +248,7 @@ public partial class CinematicHudView
                     style: ec.Visual, skillArt: ec.SkillArt, rotation: .09f * fall, scaleBoost: 1 - .1f * fall);
             }
             IAPunkBattleArt.FighterDock(this, enemySpace, false, data);
+            pulseDocks[1] = (enemySpace, Math.Clamp(data.EnemyHp / (float)Math.Max(1, data.EnemyMax), 0f, 1f));
         }
 
         // Combat-only top-center Connected Clash Panel: [Carta Jogador] == [CLASH] == [Carta Inimigo].

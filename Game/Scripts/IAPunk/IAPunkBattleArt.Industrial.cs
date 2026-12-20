@@ -59,17 +59,18 @@ internal static partial class IAPunkBattleArt
             return;
         }
 
-        var box = portraitBox.Merge(vitals);
-        float scale = box.Size.X / 2172f;
-        var origin = box.GetCenter() - new Vector2(1086, 355) * scale;
-        var local = new IAPunkHudSpace(space.Point(origin), space.Scale * scale);
+        var local = DockSpace(space, player);
         // Mirror the housing and its gauges. Labels and portrait keep their reading direction.
         canvas.DrawSetTransform(local.Point(new Vector2(player ? 0 : 2172, 0)), 0,
             new Vector2(player ? 1 : -1, 1) * local.Scale);
         canvas.DrawTextureRect(frame, new Rect2(0, 0, 2172, 724), false);
 
         float life = Math.Clamp((float)hp / max, 0, 1);
-        var hpColor = life > .5f ? new Color("9ed68b") : life > .25f ? IAPunkTheme.Amber : IAPunkTheme.CoralHover;
+        var hpColor = LifeColor(life);
+        // Repaint the frame's pulse icon in the life colour. The travelling dot lives in PulseDot.
+        var icon = hpColor.Lerp(Colors.White, .18f);
+        for (int i = 1; i < PulsePath.Length; i++) canvas.DrawLine(PulsePath[i - 1], PulsePath[i], icon, 5.2f, true);
+        foreach (var joint in PulsePath) canvas.DrawCircle(joint, 2.8f, icon);
         canvas.DrawRect(new Rect2(1391, 235, 660, 69), new Color("101216"));
         for (int i = 0; i < 5; i++)
         {
@@ -112,6 +113,75 @@ internal static partial class IAPunkBattleArt
         Text(canvas, $"HP {hp}/{max}", Box(910, 219, 349, 94), 80, Cream);
         Text(canvas, sp.HasValue ? $"SP {sp.Value:+0;-0;0}" : "SP —", Box(1165, 561, 203, 75), 66, Cream);
         At(canvas, space);
+    }
+
+    /// <summary>Centre line of the pulse icon next to "HP xx/xx" in duel_status.png (2172x724 frame space).</summary>
+    private static readonly Vector2[] PulsePath =
+    [
+        new(1266, 272.5f), new(1288, 271.5f), new(1294, 264.5f), new(1304, 277.5f), new(1319.5f, 240.5f),
+        new(1332, 284.5f), new(1342.5f, 265.5f), new(1350, 272.5f), new(1369, 272.5f)
+    ];
+
+    private static GradientTexture2D? pulseGlow;
+
+    internal static Color LifeColor(float life) =>
+        life > .5f ? new Color("9ed68b") : life > .25f ? IAPunkTheme.Amber : IAPunkTheme.CoralHover;
+
+    private static IAPunkHudSpace DockSpace(IAPunkHudSpace space, bool player)
+    {
+        var box = (player ? IAPunkHudSpace.PlayerPortraitRect : IAPunkHudSpace.EnemyPortraitRect)
+            .Merge(player ? IAPunkHudSpace.PlayerVitalsRect : IAPunkHudSpace.EnemyVitalsRect);
+        float scale = box.Size.X / 2172f;
+        var origin = box.GetCenter() - new Vector2(1086, 355) * scale;
+        return new IAPunkHudSpace(space.Point(origin), space.Scale * scale);
+    }
+
+    /// <summary>
+    /// A small glowing dot that runs along the pulse icon's lines, tinted with the life colour.
+    /// Drawn on its own overlay every frame so the heavy HUD does not have to redraw.
+    /// </summary>
+    internal static void PulseDot(CanvasItem canvas, Transform2D toSurface, IAPunkHudSpace space, bool player, float life,
+        double seconds, float alpha = 1f)
+    {
+        if (StatusFrame.Value is null || alpha <= .005f) return;
+        var local = DockSpace(space, player);
+        var frame = new Transform2D(0, new Vector2(player ? 1 : -1, 1) * local.Scale, 0, local.Point(new Vector2(player ? 0 : 2172, 0)));
+        canvas.DrawSetTransformMatrix(toSurface * frame);
+
+        // One run across the icon, then a rest that shortens as life drops (green 1 s, amber 0.7 s, red 0.4 s).
+        const float Travel = 1f;
+        float rest = life > .5f ? 1f : life > .25f ? .7f : .4f;
+        float cycle = (float)(seconds % (Travel + rest));
+        if (cycle >= Travel) return;
+        float t = cycle / Travel;
+        // X advances linearly; Y follows the line at that X, so the dot speeds up on the tall spikes.
+        float x = Mathf.Lerp(PulsePath[0].X, PulsePath[^1].X, t);
+        Vector2 at = PulsePath[^1];
+        for (int i = 1; i < PulsePath.Length; i++)
+        {
+            if (x > PulsePath[i].X) continue;
+            var (from, to) = (PulsePath[i - 1], PulsePath[i]);
+            at = new Vector2(x, Mathf.Lerp(from.Y, to.Y, (x - from.X) / Math.Max(.001f, to.X - from.X)));
+            break;
+        }
+        // Fade in and out at the flat ends so it appears and leaves softly.
+        float fade = alpha * Mathf.SmoothStep(0f, .08f, t) * (1f - Mathf.SmoothStep(.92f, 1f, t));
+        var color = LifeColor(life);
+        pulseGlow ??= new GradientTexture2D
+        {
+            Width = 64, Height = 64, Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new(.5f, .5f), FillTo = new(1, .5f),
+            Gradient = new Gradient
+            {
+                Offsets = [0, .25f, .6f, 1],
+                Colors = [Colors.White, new(1, 1, 1, .55f), new(1, 1, 1, .15f), new(1, 1, 1, 0)]
+            }
+        };
+        const float Glow = 20f;
+        canvas.DrawTextureRect(pulseGlow, new Rect2(at - new Vector2(Glow, Glow), new Vector2(Glow, Glow) * 2), false,
+            new Color(color, .8f * fade));
+        canvas.DrawCircle(at, 5.5f, new Color(color.Lerp(Colors.White, .55f), fade));
+        canvas.DrawSetTransform(Vector2.Zero);
     }
 
     internal static void IndustrialTray(CanvasItem canvas)

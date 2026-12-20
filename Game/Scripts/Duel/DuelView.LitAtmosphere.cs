@@ -16,6 +16,18 @@ public partial class DuelView
     private DuelLitStage? duelLitStage;
     private CanvasLayer? hudCanvasLayer;
     private ColorRect? litStageBackdropClear;
+    private DuelDrawOverlay? hpPulseOverlay;
+
+    // HP pulse dots: a sibling drawn just above the HUD view (and below the panels moved after it),
+    // redrawn every frame with the other overlays so the HUD itself keeps redrawing on demand.
+    private void DrawHpPulse(CanvasItem surface)
+    {
+        if (!ReferenceHudActive || cinemaHudView is null || (IsToolPreview && ToolArenaOnly)) return;
+        cinemaHudView.DrawPulseDots(surface,
+            surface.GetGlobalTransformWithCanvas().AffineInverse() * cinemaHudView.GetGlobalTransformWithCanvas(),
+            Time.GetTicksMsec() / 1000.0);
+    }
+
     private DuelDrawOverlay? backEffectsOverlay, motionTrailOverlay, hudCoinsOverlay, backVfxAdditiveOverlay, frontVfxAdditiveOverlay, slashWipeColorOverlay, slashWipeLightOverlay;
     private DuelLitAtmosphere savedAtmosphere = new();
     private DuelLitAtmosphere litAtmosphere = new();

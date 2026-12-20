@@ -39,6 +39,18 @@ public partial class CinematicHudView:Control {
     public Rect2 CombatRect=>ReferenceSkin ? IAPunkHudSpace.Fit(Size).Arena : new(0,TopPixels,Size.X,Math.Max(1,Size.Y-TopPixels-BottomPixels));
     public HudLayerSettings Selected=>SelectedLayer switch{"Planning"=>Settings.Planning,"Frame"=>Settings.Frame,"Coins"=>Settings.Coins,"Damage"=>Settings.Damage,_=>Settings.Cards};
     public override void _Ready(){MouseFilter=Editing?MouseFilterEnum.Stop:MouseFilterEnum.Ignore;ClipContents=true;}
+
+    // Where the last HUD draw put each fighter dock (player, enemy) and its life ratio; null when not shown.
+    private readonly (IAPunkHudSpace Space,float Life)?[] pulseDocks=new (IAPunkHudSpace,float)?[2];
+
+    /// <summary>
+    /// Draws the HP pulse dots on a surface that already redraws every frame (a sibling overlay the duel redraws each frame),
+    /// so this heavy HUD keeps redrawing only on demand. <paramref name="toSurface"/> maps this view into the surface.
+    /// </summary>
+    internal void DrawPulseDots(CanvasItem surface,Transform2D toSurface,double seconds){
+        if(!IsVisibleInTree())return;
+        for(int i=0;i<2;i++)if(pulseDocks[i] is{} dock)IAPunkBattleArt.PulseDot(surface,toSurface,dock.Space,i==0,dock.Life,seconds+(i==0?0:.8),Modulate.A);
+    }
     private Font Font(string name){if(!fonts.TryGetValue(name,out var f)){f=new(){FontNames=[name,"Georgia","Arial"]};fonts[name]=f;}return f;}
     private void Text(string text,Rect2 rect,float size,Color color,HorizontalAlignment align=HorizontalAlignment.Left,string? family=null){var face=family??Settings.TitleFont;var f=face is "Georgia" or "Times New Roman" ? IAPunkTheme.Title : Font(face);int n=Math.Max(10,(int)(size*Unit));DrawString(f,new(rect.Position.X,rect.GetCenter().Y+n*.34f),text,align,rect.Size.X,n,color);}
     private Color Gold=>new(Settings.StrokeColor);private static readonly Color Paper=IAPunkTheme.Paper, Red=IAPunkTheme.Rival;
