@@ -22,8 +22,37 @@ internal sealed class RigBone
     /// <summary>Base draw order: higher draws in front.</summary>
     public int Order { get; set; }
     public bool Visible { get; set; } = true;
+    /// <summary>Placeholder drawn while the bone has no sprite (rest canvas space).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RigShape? Shape { get; set; }
 
     [JsonIgnore] public Vector2 Pivot { get => new(PivotX, PivotY); set { PivotX = value.X; PivotY = value.Y; } }
+}
+
+/// <summary>Capsule from A to B with a radius, drawn in place of a missing sprite ("manequim").</summary>
+internal sealed class RigShape
+{
+    public float AX { get; set; }
+    public float AY { get; set; }
+    public float BX { get; set; }
+    public float BY { get; set; }
+    public float Radius { get; set; } = 12f;
+
+    [JsonIgnore] public Vector2 A { get => new(AX, AY); set { AX = value.X; AY = value.Y; } }
+    [JsonIgnore] public Vector2 B { get => new(BX, BY); set { BX = value.X; BY = value.Y; } }
+
+    public RigShape() { }
+    public RigShape(float ax, float ay, float bx, float by, float radius) { AX = ax; AY = ay; BX = bx; BY = by; Radius = radius; }
+
+    public RigShape Clone() => (RigShape)MemberwiseClone();
+
+    public Rect2 Bounds => new Rect2(A, Vector2.Zero).Expand(B).Grow(Radius);
+
+    public bool Contains(Vector2 point)
+    {
+        var ab = B - A;
+        float t = ab.LengthSquared() < 0.001f ? 0f : Math.Clamp((point - A).Dot(ab) / ab.LengthSquared(), 0f, 1f);
+        return point.DistanceTo(A + ab * t) <= Radius;
+    }
 }
 
 /// <summary>A bone's pose at one frame. Rotation in degrees, offset in the parent's rest space.</summary>
@@ -240,9 +269,10 @@ internal static class BoneRigStore
 
     public static string PartsRoot => ProjectSettings.GlobalizePath("res://CharacterLibrary/Parts");
 
-    public static IReadOnlyList<string> Characters() =>
-        Directory.Exists(PartsRoot)
-            ? Directory.GetDirectories(PartsRoot).Where(d => Directory.GetFiles(d, "*.png").Length > 0)
+    public static IReadOnlyList<string> Characters(string? root = null) =>
+        Directory.Exists(root ?? PartsRoot)
+            ? Directory.GetDirectories(root ?? PartsRoot)
+                .Where(d => Directory.GetFiles(d, "*.png").Length > 0 || File.Exists(Path.Combine(d, FileName)))
                 .Select(Path.GetFileName).OfType<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()
             : [];
 
@@ -304,14 +334,23 @@ internal static class BoneRigStore
         return doc;
     }
 
-    /// <summary>Every PNG in the folder gets a bone (pivot at its opaque centre); files already rigged are left alone.</summary>
+    /// <summary>
+    /// Every PNG in the folder gets a bone (pivot at its opaque centre); files already rigged are left alone.
+    /// A PNG named after a sprite-less bone ("10-torso.png" → bone "torso") dresses that bone instead.
+    /// </summary>
     private static void AddMissingImages(BoneRigDocument doc, string folder)
     {
+        if (!Directory.Exists(folder)) return;
         int order = doc.Bones.Count == 0 ? 0 : doc.Bones.Max(b => b.Order) + 10;
         foreach (var file in Directory.GetFiles(folder, "*.png").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             string name = Path.GetFileName(file);
             if (doc.Bones.Any(b => string.Equals(b.Image, name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (doc.Bone(BoneId(name)) is { Image: null } bare)
+            {
+                bare.Image = name;
+                continue;
+            }
             using var image = Image.LoadFromFile(file);
             if (doc.CanvasWidth == 0) { doc.CanvasWidth = image.GetWidth(); doc.CanvasHeight = image.GetHeight(); }
             var used = image.GetUsedRect();

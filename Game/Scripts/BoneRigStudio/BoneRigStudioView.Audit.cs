@@ -25,7 +25,7 @@ internal sealed partial class BoneRigStudioView
             await Frames(3);
 
             Check(doc is not null && doc.Bones.Count == 22, "22 bones, um por imagem");
-            Check(doc!.Bones.All(b => canvas.Textures.ContainsKey(b.Id)), "Todas as texturas carregadas");
+            Check(doc!.Bones.All(b => b.Image is not null && canvas.Textures.ContainsKey(b.Image)), "Todas as texturas carregadas");
             Check(Animation?.Name == "idle" && Animation.Tracks.Count > 0, "Animação idle carregada");
 
             // Rest pose is exactly the source composite: every world transform is identity.
@@ -92,6 +92,8 @@ internal sealed partial class BoneRigStudioView
             LoadCharacter("cyborg");
             Check(doc.ToJson() == saved, "Recarregar igual ao salvo");
             Check(File.ReadAllText(Path.Combine(source, BoneRigStore.FileName)).Contains("\"idle\""), "rig.json real intacto");
+
+            await AuditSkeletons(outputDir, isolated);
 
             GD.Print("BONE_RIG_STUDIO_AUDIT_PASS");
             GetTree().Quit(0);

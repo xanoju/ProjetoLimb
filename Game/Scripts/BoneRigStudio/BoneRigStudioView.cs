@@ -48,10 +48,20 @@ internal sealed partial class BoneRigStudioView : Control
         Theme = IAPunkTheme.Shared;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         BuildUi();
-        var characters = BoneRigStore.Characters();
-        foreach (var c in characters) characterOption.AddItem(c);
-        if (characters.Count == 0) SetStatus("Nenhuma pasta com PNGs em CharacterLibrary/Parts.", true);
+        var characters = RefreshCharacterList();
+        if (characters.Count == 0) SetStatus("Nenhum personagem em CharacterLibrary/Parts. Use \"Novo esqueleto\".", true);
         else LoadCharacter(characters.Contains("cyborg") ? "cyborg" : characters[0]);
+    }
+
+    private IReadOnlyList<string> RefreshCharacterList()
+    {
+        var characters = BoneRigStore.Characters(partsRootOverride);
+        characterOption.Clear();
+        foreach (var c in characters) characterOption.AddItem(c);
+        if (doc is not null)
+            for (int i = 0; i < characterOption.ItemCount; i++)
+                if (characterOption.GetItemText(i) == doc.Character) characterOption.Selected = i;
+        return characters;
     }
 
     // ---------------------------------------------------------------- loading / saving
@@ -74,11 +84,11 @@ internal sealed partial class BoneRigStudioView : Control
         foreach (var bone in doc.Bones.Where(b => b.Image is not null))
         {
             string path = Path.Combine(folder, bone.Image!);
-            if (!File.Exists(path)) continue;
+            if (!File.Exists(path) || canvas.Images.ContainsKey(bone.Image!)) continue;
             var image = Image.LoadFromFile(path);
             if (image.GetFormat() != Image.Format.Rgba8) image.Convert(Image.Format.Rgba8);
-            canvas.Images[bone.Id] = image;
-            canvas.Textures[bone.Id] = ImageTexture.CreateFromImage(image);
+            canvas.Images[bone.Image!] = image;
+            canvas.Textures[bone.Image!] = ImageTexture.CreateFromImage(image);
         }
         for (int i = 0; i < characterOption.ItemCount; i++)
             if (characterOption.GetItemText(i) == character) characterOption.Selected = i;
@@ -93,7 +103,9 @@ internal sealed partial class BoneRigStudioView : Control
         timeline.Document = doc;
         RefreshAll();
         canvas.Fit();
-        SetStatus($"{character}: {doc.Bones.Count} bones, {doc.Animations.Count} animação(ões).");
+        int bare = doc.Bones.Count(b => !canvas.HasSprite(b));
+        SetStatus($"{character}: {doc.Bones.Count} bones, {doc.Animations.Count} animação(ões)"
+                  + (bare > 0 ? $", {bare} sem sprite (manequim)." : "."));
     }
 
     private bool Save()
@@ -505,6 +517,7 @@ internal sealed partial class BoneRigStudioView : Control
         updatingUi = true;
         var bone = SelectedBone;
         bool hasBone = bone is not null;
+        RefreshSkeletonFields(bone);
         foreach (var c in new Control[] { boneLabel, parentOption, orderSpin, pivotXSpin, pivotYSpin, baseVisibleCheck })
             SetEnabled(c, hasBone);
         bool canKey = hasBone && Animation is not null;

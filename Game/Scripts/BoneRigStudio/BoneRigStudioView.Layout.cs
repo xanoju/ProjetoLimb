@@ -135,6 +135,7 @@ internal sealed partial class BoneRigStudioView
         statusLabel = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         statusLabel.AddThemeColorOverride("font_color", IAPunkTheme.Cyan);
         bar.AddChild(statusLabel);
+        SmallButton(bar, "Novo esqueleto", ShowNewSkeletonDialog, "Cria um personagem sem sprites: humanoide (22 partes) ou vazio");
         var save = SmallButton(bar, "Salvar (Ctrl+S)", () => Save(), "Grava rig.json na pasta das peças");
         save.AddThemeColorOverride("font_color", IAPunkTheme.Hazard);
         SmallButton(bar, "Fechar (Esc)", CloseStudio, "Voltar ao menu");
@@ -159,6 +160,7 @@ internal sealed partial class BoneRigStudioView
             }
         };
         column.AddChild(boneTree);
+        BuildBoneButtons(column);
         skeletonCheck = new CheckBox { Text = "Modo esqueleto (B)", TooltipText = "Mostra a pose de descanso e permite arrastar as juntas (pivôs).", FocusMode = FocusModeEnum.None };
         skeletonCheck.Toggled += on =>
         {
@@ -191,6 +193,7 @@ internal sealed partial class BoneRigStudioView
         boneHeader = Header("BONE");
         column.AddChild(boneHeader);
         var grid = Grid(column);
+        BuildIdRow(grid);
         grid.AddChild(Caption("Nome"));
         boneLabel = new LineEdit { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         boneLabel.TextSubmitted += _ => boneLabel.ReleaseFocus();
@@ -233,6 +236,7 @@ internal sealed partial class BoneRigStudioView
         baseVisibleCheck = new CheckBox { Text = "sem keys", FocusMode = FocusModeEnum.None };
         baseVisibleCheck.Toggled += on => EditBone("base-visible", b => b.Visible = on, refreshTree: true);
         grid.AddChild(baseVisibleCheck);
+        BuildShapeSection(column);
 
         column.AddChild(new HSeparator());
         keyHeader = Header("KEY");
@@ -340,7 +344,13 @@ internal sealed partial class BoneRigStudioView
             bone.Pivot = pivot;
             MarkDirty();
         };
-        canvas.EditFinished += () => SetStatus(canvas.SkeletonMode ? "Junta movida." : $"Key no frame {CurrentFrame}.");
+        canvas.ShapeEdited += (id, shape) =>
+        {
+            if (doc?.Bone(id) is not { } bone) return;
+            bone.Shape = shape;
+            MarkDirty();
+        };
+        canvas.EditFinished += () => SetStatus(canvas.SkeletonMode ? "Esqueleto ajustado." : $"Key no frame {CurrentFrame}.");
     }
 
     private void WireTimeline()

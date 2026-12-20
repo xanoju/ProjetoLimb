@@ -8,7 +8,7 @@ namespace Threadbound.BoneRigStudio;
 /// </summary>
 internal sealed partial class BoneRigCanvas : Control
 {
-    internal enum DragKind { None, Rotate, Move, Scale, Pivot, Pan }
+    internal enum DragKind { None, Rotate, Move, Scale, Pivot, ShapeMove, ShapeEnd, Pan }
 
     public BoneRigDocument? Document;
     public RigAnimation? Animation;
@@ -18,8 +18,14 @@ internal sealed partial class BoneRigCanvas : Control
     public bool ShowBones = true;
     public int OnionCount;
     public int OnionStep = 4;
+    /// <summary>Part textures/images keyed by PNG file name (<see cref="RigBone.Image"/>).</summary>
     public readonly Dictionary<string, Texture2D> Textures = new();
     public readonly Dictionary<string, Image> Images = new();
+
+    public bool HasSprite(RigBone bone) => bone.Image is not null && Textures.ContainsKey(bone.Image);
+    private Image? ImageOf(RigBone bone) => bone.Image is not null && Images.TryGetValue(bone.Image, out var image) ? image : null;
+    /// <summary>Capsule for a sprite-less bone (a small knob at the joint when it has none).</summary>
+    private static RigShape ShapeOf(RigBone bone) => bone.Shape ?? new RigShape(bone.PivotX, bone.PivotY, bone.PivotX, bone.PivotY, 10f);
 
     /// <summary>Bone clicked (null = empty area).</summary>
     public event Action<string?>? BoneClicked;
@@ -29,6 +35,8 @@ internal sealed partial class BoneRigCanvas : Control
     public event Action<string, BonePose>? PoseEdited;
     /// <summary>New rest pivot during a skeleton-mode drag.</summary>
     public event Action<string, Vector2>? PivotEdited;
+    /// <summary>New placeholder capsule during a skeleton-mode Shift/Ctrl drag.</summary>
+    public event Action<string, RigShape>? ShapeEdited;
     public event Action? EditFinished;
 
     private float zoom = 1f;
@@ -39,6 +47,7 @@ internal sealed partial class BoneRigCanvas : Control
     private Vector2 dragStartPan;
     private BonePose dragStartPose;
     private Vector2 dragStartPivot;
+    private RigShape? dragStartShape;
     private Transform2D dragParentWorld = Transform2D.Identity;
     private Vector2 dragPivotWorld;
 
@@ -62,6 +71,12 @@ internal sealed partial class BoneRigCanvas : Control
         QueueRedraw();
     }
 
+    /// <summary>Re-frames unless the user zoomed or panned by hand.</summary>
+    public void FitIfAuto()
+    {
+        if (!userMovedView) Fit();
+    }
+
     private Rect2 ContentBounds()
     {
         Rect2? bounds = null;
@@ -72,6 +87,12 @@ internal sealed partial class BoneRigCanvas : Control
             var rect = new Rect2(used.Position, used.Size);
             bounds = bounds?.Merge(rect) ?? rect;
         }
+        if (Document is not null)
+            foreach (var bone in Document.Bones.Where(b => b.Visible && !HasSprite(b)))
+            {
+                var rect = ShapeOf(bone).Bounds;
+                bounds = bounds?.Merge(rect) ?? rect;
+            }
         return bounds ?? new Rect2(0, 0, Document?.CanvasWidth ?? 960, Document?.CanvasHeight ?? 544);
     }
 
@@ -101,7 +122,7 @@ internal sealed partial class BoneRigCanvas : Control
             }
 
         var evaluated = EvaluateNow();
-        DrawPose(evaluated, Colors.White);
+        DrawPose(evaluated, Colors.White, true);
         if (ShowBones || SkeletonMode) DrawBones(evaluated);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
@@ -114,16 +135,59 @@ internal sealed partial class BoneRigCanvas : Control
         return Document!.Evaluate(Animation, f);
     }
 
-    private void DrawPose(Dictionary<string, (Transform2D World, BonePose Pose)> evaluated, Color modulate)
+    private void DrawPose(Dictionary<string, (Transform2D World, BonePose Pose)> evaluated, Color modulate, bool primary = false)
     {
         foreach (var bone in Document!.DrawOrder(evaluated))
         {
             var (world, pose) = evaluated[bone.Id];
-            if (!pose.Visible || bone.Image is null || !Textures.TryGetValue(bone.Id, out var texture)) continue;
+            if (!pose.Visible) continue;
             DrawSetTransformMatrix(View * world);
-            DrawTexture(texture, Vector2.Zero, modulate);
+            if (bone.Image is not null && Textures.TryGetValue(bone.Image, out var texture))
+                DrawTexture(texture, Vector2.Zero, modulate);
+            else
+            {
+                bool selected = primary && bone.Id == Selected;
+                var fill = selected ? ShapeColor(bone).Lerp(IAPunkTheme.Hazard, 0.35f) : ShapeColor(bone);
+                DrawCapsule(ShapeOf(bone), fill * modulate, selected);
+            }
         }
         DrawSetTransformMatrix(View);
+    }
+
+    /// <summary>Mannequin colours: face features dark, hair darker grey, left limbs cool, right limbs warm, centre neutral.</summary>
+    private static Color ShapeColor(RigBone bone) =>
+        bone.Id.StartsWith("eye") || bone.Id is "brows" or "mouth" ? new Color("2b3038")
+        : bone.Id.Contains("hair") ? new Color("767e88")
+        : bone.Id.EndsWith("-left") || bone.Id.EndsWith("_esq") ? new Color("6f8fb3")
+        : bone.Id.EndsWith("-right") || bone.Id.EndsWith("_dir") ? new Color("c08a5c")
+        : new Color("9aa3ad");
+
+    private void DrawCapsule(RigShape shape, Color fill, bool highlight)
+    {
+        var points = CapsulePoints(shape);
+        DrawColoredPolygon(points, fill);
+        var outline = new Vector2[points.Length + 1];
+        points.CopyTo(outline, 0);
+        outline[^1] = points[0];
+        DrawPolyline(outline, highlight ? IAPunkTheme.Hazard : new Color(0, 0, 0, 0.55f * fill.A), (highlight ? 2.5f : 1.2f) / zoom);
+    }
+
+    private static Vector2[] CapsulePoints(RigShape shape)
+    {
+        const int segments = 12;
+        var a = shape.A;
+        var b = shape.B;
+        float r = Math.Max(1f, shape.Radius);
+        float angle = a.DistanceTo(b) < 0.01f ? 0f : (b - a).Angle();
+        var points = new Vector2[(segments + 1) * 2];
+        for (int i = 0; i <= segments; i++)
+        {
+            float t = angle + Mathf.Pi / 2 + Mathf.Pi * i / segments; // cap around A (facing away from B)
+            points[i] = a + Vector2.FromAngle(t) * r;
+            float u = angle - Mathf.Pi / 2 + Mathf.Pi * i / segments; // cap around B
+            points[segments + 1 + i] = b + Vector2.FromAngle(u) * r;
+        }
+        return points;
     }
 
     private void DrawBones(Dictionary<string, (Transform2D World, BonePose Pose)> evaluated)
@@ -172,8 +236,14 @@ internal sealed partial class BoneRigCanvas : Control
         {
             var bone = order[i];
             var (world, pose) = evaluated[bone.Id];
-            if (!pose.Visible || !Images.TryGetValue(bone.Id, out var image)) continue;
+            if (!pose.Visible) continue;
             var local = world.AffineInverse() * canvasPoint;
+            if (!HasSprite(bone))
+            {
+                if (ShapeOf(bone).Contains(local)) return bone.Id;
+                continue;
+            }
+            if (ImageOf(bone) is not { } image) continue;
             int x = (int)local.X, y = (int)local.Y;
             if (x < 0 || y < 0 || x >= image.GetWidth() || y >= image.GetHeight()) continue;
             if (image.GetPixel(x, y).A > 0.15f) return bone.Id;
@@ -238,9 +308,13 @@ internal sealed partial class BoneRigCanvas : Control
         dragStartMouse = press.Position;
         dragStartPose = evaluated[hit].Pose;
         dragStartPivot = bone.Pivot;
+        dragStartShape = ShapeOf(bone).Clone();
         dragParentWorld = bone.Parent is not null ? evaluated[bone.Parent].World : Transform2D.Identity;
         dragPivotWorld = evaluated[hit].World * bone.Pivot;
-        drag = SkeletonMode ? DragKind.Pivot
+        bool sketch = SkeletonMode && !HasSprite(bone);
+        drag = sketch && press.ShiftPressed ? DragKind.ShapeMove
+            : sketch && press.CtrlPressed ? DragKind.ShapeEnd
+            : SkeletonMode ? DragKind.Pivot
             : press.ShiftPressed ? DragKind.Move
             : press.CtrlPressed ? DragKind.Scale
             : DragKind.Rotate;
@@ -286,6 +360,15 @@ internal sealed partial class BoneRigCanvas : Control
             case DragKind.Pivot:
                 PivotEdited?.Invoke(Selected, (dragStartPivot + (now - start)).Round());
                 break;
+            case DragKind.ShapeMove or DragKind.ShapeEnd when dragStartShape is not null:
+            {
+                var shape = dragStartShape.Clone();
+                var delta = (now - start).Round();
+                if (drag == DragKind.ShapeMove) shape.A += delta;
+                shape.B += delta;
+                ShapeEdited?.Invoke(Selected, shape);
+                break;
+            }
         }
     }
 }

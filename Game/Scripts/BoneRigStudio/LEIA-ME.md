@@ -22,8 +22,22 @@ animações (idle, golpes...). Abre pelo menu **Rig de Bones** ou com `--bone-ri
 - Espaço: tocar · ←/→: frame · Shift+←/→: key · K: key · Shift+K: key em todos · Del: apagar key · O: onion · H: mostrar/esconder bones.
 - Timeline: duplo clique cria key, arrastar losango muda o frame. Ctrl+S salva, Esc fecha (pergunta se há alterações).
 
+## Esqueleto sem sprites ("Novo esqueleto")
+O botão **Novo esqueleto** pede um nome (vira a pasta `CharacterLibrary/Parts/<nome>`) e como começar:
+- **Humanoide (22 partes):** os mesmos ossos do cyborg (mesmos IDs, pais, juntas e ordem). Com
+  "Trazer as animações do cyborg" marcado, as animações dele vêm junto e tocam sem ajuste.
+- **Vazio:** só um osso raiz. "+ Osso filho" pendura um osso novo no selecionado; "Remover" apaga o
+  selecionado (os filhos passam para o pai dele). Serve para criaturas, caudas, asas etc.
+
+Osso sem PNG aparece como uma cápsula ("manequim"): esquerda azul, direita laranja, rosto escuro.
+Ela fica no campo `shape` do osso no `rig.json` e é editada em **FORMA** no inspetor, ou no modo esqueleto
+(Shift+arrastar move a forma, Ctrl+arrastar estica a ponta). O campo **ID** é o nome interno: animações
+e arquivos usam ele. Um PNG `NN-<id>.png` salvo na pasta "veste" o osso de mesmo ID ao reabrir
+(ex.: `10-torso.png` → osso `torso`), sem criar osso novo.
+
 ## Auditoria
-`--bone-rig-studio-audit=<dir>` copia `Parts/cyborg` para `<dir>/parts`, testa keys/desfazer/mover/salvar e grava
+`--bone-rig-studio-audit=<dir>` copia `Parts/cyborg` para `<dir>/parts`, testa keys/desfazer/mover/salvar, cria esqueletos
+humanoide e vazio sem sprites nessa pasta isolada e grava
 capturas. Nunca altera o `rig.json` real. Não usar `--headless`.
 
 ## Ainda não faz
