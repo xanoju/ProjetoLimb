@@ -352,8 +352,10 @@ public partial class DuelView
         if (!RulerChoreographyEnabled) return;
         rulerStepW = ToolAverageSpriteWidth();
 
-        // Busy also spans the HUD transition. Stay at home until the dash actually starts.
-        if (cinema.Phase == "Normal" && (!Busy || CinemaHudEnabled && cinemaHud.Mode is "Entering" or "Exiting"))
+        // Busy also spans the HUD transitions. Stay at home until the dash actually starts, and after the
+        // return: the HUD reaches "Planning" a few frames before Busy clears, and falling through to the
+        // combat branch here snapped both fighters to the -1/+1 slots at the centre for those frames.
+        if (cinema.Phase == "Normal" && (!Busy || CinemaHudEnabled && cinemaHud.Mode is "Entering" or "Exiting" or "Planning" or "Ended"))
         {
             ActiveRulerCenterX = cinema.Profile.MeetingX;
             rulerPlayerX = RulerHomeX(true);
