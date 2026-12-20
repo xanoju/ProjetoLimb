@@ -35,6 +35,7 @@ public partial class GameApp : Control {
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--map-parallax-studio-audit=")) is{} mapAudit){ShowMapParallaxStudio();_=mapParallaxStudio!.RunAudit(mapAudit["--map-parallax-studio-audit=".Length..]);}
             if(OS.GetCmdlineUserArgs().Contains("--bone-rig-studio"))ShowBoneRigStudio();
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--bone-rig-studio-audit=")) is{} boneRigAudit){ShowBoneRigStudio();_=boneRigStudio!.RunAudit(boneRigAudit["--bone-rig-studio-audit=".Length..]);}
+            if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--bone-rig-render=")) is{} boneRigRender){ShowBoneRigStudio();_=boneRigStudio!.RunRender(boneRigRender["--bone-rig-render=".Length..]);}
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--lit-skills-audit=")) is{} litAudit)_=RunLitSkillsAudit(litAudit["--lit-skills-audit=".Length..]);
             if(OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--mosaic-transition-audit=")) is{} mosaicAudit)_=RunMosaicTransitionAudit(mosaicAudit["--mosaic-transition-audit=".Length..]);
             if(OS.GetCmdlineUserArgs().Contains("--editor-duel-audit"))_=EditorDuelAccessAudit();

@@ -103,6 +103,47 @@ internal sealed partial class BoneRigStudioView
         }
     }
 
+    /// <summary>
+    /// <c>--bone-rig-render=&lt;dir&gt;[,character]</c>: saves every animation of a rig as PNG frames (bones hidden),
+    /// sampled at each key frame and halfway between keys, as &lt;dir&gt;/&lt;animation&gt;/fNNN.png. Read-only.
+    /// </summary>
+    internal async Task RunRender(string argument)
+    {
+        try
+        {
+            string[] parts = argument.Split(',', 2);
+            string outputDir = parts[0];
+            LoadCharacter(parts.Length > 1 ? parts[1] : "cyborg");
+            await Frames(3);
+            bonesCheck.ButtonPressed = false;
+            for (int index = 0; index < doc!.Animations.Count; index++)
+            {
+                animationIndex = index;
+                RefreshAll();
+                var animation = doc.Animations[index];
+                var keys = animation.Tracks.SelectMany(t => t.Keys).Select(k => k.Frame).Append(0).Append(animation.Frames - 1)
+                    .Where(f => f >= 0 && f < animation.Frames).Distinct().OrderBy(f => f).ToList();
+                var samples = new SortedSet<int>(keys);
+                for (int i = 1; i < keys.Count; i++) samples.Add((keys[i - 1] + keys[i]) / 2);
+                string dir = Path.Combine(outputDir, animation.Name);
+                Directory.CreateDirectory(dir);
+                foreach (int f in samples)
+                {
+                    GoToFrame(f);
+                    await Frames(1);
+                    await Capture(dir, $"f{f:000}.png", canvasOnly: true);
+                }
+            }
+            GD.Print("BONE_RIG_RENDER_DONE " + doc.Animations.Count);
+            GetTree().Quit(0);
+        }
+        catch (Exception ex)
+        {
+            GD.PushError("BONE_RIG_RENDER_FAIL: " + ex);
+            GetTree().Quit(1);
+        }
+    }
+
     private static void Check(bool condition, string what)
     {
         if (!condition) throw new Exception("Falhou: " + what);
