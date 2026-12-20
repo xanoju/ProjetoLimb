@@ -242,6 +242,20 @@ public partial class DuelView
                 throw new Exception($"Hover suave na carta 1 não atingiu elevação esperada ({cinemaHudView.ReferenceHoverAmounts[0]:F2}).");
             await Shot("02_card_hover_info.png");
 
+            // 2b. Hover na primeira carta do rival -> mesmo painel descritivo, abrindo para baixo
+            if (cinemaHudView.ReferenceEnemyHand.Length > 0)
+            {
+                var hudSpace = IAPunkHudSpace.Fit(Size);
+                Vector2 enemyCenter = GlobalPosition + hudSpace.Point(IAPunkHudSpace.EnemyCardSlot(0, cinemaHudView.ReferenceEnemyHand.Length).GetCenter());
+                GetViewport().PushInput(new InputEventMouseMotion { Position = enemyCenter, GlobalPosition = enemyCenter }, true);
+                for (int n = 0; n < 36 && cinemaHudView.ReferenceEnemyHoverAmounts[0] < .95f; n++) await Frames(1);
+                if (cinemaHudView.ReferenceEnemyHoverAmounts[0] < 0.65f)
+                    throw new Exception($"Hover na carta 1 do rival não abriu o painel ({cinemaHudView.ReferenceEnemyHoverAmounts[0]:F2}).");
+                await Shot("02b_enemy_card_hover_info.png");
+                GetViewport().PushInput(new InputEventMouseMotion { Position = card0Center, GlobalPosition = card0Center }, true);
+                for (int n = 0; n < 36 && cinemaHudView.ReferenceEnemyHoverAmounts[0] > .01f; n++) await Frames(1);
+            }
+
             // 3. Clique e arraste da carta 0 até o frame quadrado 0 (sem soltar ainda)
             Vector2 slot0Center = slotButtons[0].GetGlobalRect().GetCenter();
             Vector2 step1 = card0Center + new Vector2(0f, -26f);

@@ -1046,6 +1046,26 @@ public partial class DuelView
             }
         }
 
+        // Rival cards are drawn, not buttons: hover them by pointer position so they get the same tooltip.
+        {
+            int enemyHover = -1;
+            int enemyCount = cinemaHudView.ReferenceEnemyHand.Length;
+            if (intentInfo.Visible && enemyCount > 0 && !cinemaHudView.ReferenceDrag.Active)
+            {
+                Vector2 pointer = GlobalToDesignPoint(hasReferencePointer ? referencePointerGlobal : GetViewport().GetMousePosition());
+                for (int i = 0; i < enemyCount; i++)
+                    if (IAPunkHudSpace.EnemyCardSlot(i, enemyCount).HasPoint(pointer)) { enemyHover = i; break; }
+            }
+            var amounts = cinemaHudView.ReferenceEnemyHoverAmounts;
+            for (int i = 0; i < amounts.Length; i++)
+            {
+                float target = i == enemyHover ? 1f : 0f;
+                if (amounts[i] == target) continue;
+                amounts[i] = MathF.Abs(amounts[i] - target) > 0.002f ? Mathf.Lerp(amounts[i], target, speedRate) : target;
+                redraw = true;
+            }
+        }
+
         int hoveredSlot = -1;
         for (int i = 0; i < slotButtons.Count; i++)
         {

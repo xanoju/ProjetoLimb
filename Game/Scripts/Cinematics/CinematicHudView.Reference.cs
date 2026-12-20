@@ -31,6 +31,8 @@ public partial class CinematicHudView
     internal int ReferenceActionLimit { get; set; } = 1;
     internal readonly (bool Selected, float Press, float Pulse)[] ReferenceCardMotion = new (bool, float, float)[6];
     internal float[] ReferenceHoverAmounts { get; set; } = new float[6];
+    /// <summary>Hover fade per rival card (0..1), driven by pointer position since rival cards are not buttons.</summary>
+    internal float[] ReferenceEnemyHoverAmounts { get; set; } = new float[8];
     internal int ReferenceHoveredSlotIndex { get; set; } = -1;
     internal float[] ReferenceSlotSnapProgress { get; set; } = new float[4];
     internal List<ReferenceSocketSnapVfx> ReferenceSnapEffects { get; } = [];
@@ -246,6 +248,18 @@ public partial class CinematicHudView
                     style: ec.Visual, skillArt: ec.SkillArt, rotation: .09f * fall, scaleBoost: 1 - .1f * fall);
             }
             IAPunkBattleArt.FighterDock(this, enemySpace, false, data);
+
+            // Rival card tooltip, opening below the hovered card.
+            if (!ReferenceDrag.Active)
+            {
+                int enemyHover = -1;
+                float enemyT = 0.08f;
+                for (int i = 0; i < eCount && i < ReferenceEnemyHoverAmounts.Length; i++)
+                    if (ReferenceEnemyHoverAmounts[i] > enemyT) { enemyT = ReferenceEnemyHoverAmounts[i]; enemyHover = i; }
+                if (enemyHover >= 0)
+                    IAPunkBattleArt.DrawCardHoverTooltip(this, enemySpace, IAPunkHudSpace.EnemyCardSlot(enemyHover, eCount),
+                        ReferenceEnemyHand[enemyHover], enemyT, rival: true);
+            }
         }
 
         // Combat-only top-center Connected Clash Panel: [Carta Jogador] == [CLASH] == [Carta Inimigo].

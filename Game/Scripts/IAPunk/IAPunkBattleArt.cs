@@ -1987,7 +1987,8 @@ internal static partial class IAPunkBattleArt
         Rect2 cardRect,
         IAPunkHandCard card,
         float appearT,
-        float alpha = 1f)
+        float alpha = 1f,
+        bool rival = false)
     {
         if (alpha <= 0.005f || appearT <= 0.01f) return;
         At(canvas, space);
@@ -2029,9 +2030,14 @@ internal static partial class IAPunkBattleArt
         }
 
         float panelH = 104f + Math.Max(1, descLines.Count) * 20f;
-        float x = Math.Clamp(cardRect.GetCenter().X - panelW * 0.5f, 112f, 1672f - panelW - 236f);
+        float x = rival
+            ? Math.Clamp(cardRect.GetCenter().X - panelW * 0.5f, 112f, 1672f - panelW - 12f)
+            : Math.Clamp(cardRect.GetCenter().X - panelW * 0.5f, 112f, 1672f - panelW - 236f);
         float topLimit = IAPunkHudSpace.ActionSocketY - 46f;
-        float y = Math.Clamp(topLimit - panelH - 14f, 196f, topLimit - panelH - 12f) + (1f - appearT) * 10f;
+        // Rival cards sit at the top of the screen, so their tooltip opens downward and slides down into place.
+        float y = rival
+            ? cardRect.End.Y + 12f - (1f - appearT) * 10f
+            : Math.Clamp(topLimit - panelH - 14f, 196f, topLimit - panelH - 12f) + (1f - appearT) * 10f;
         Rect2 box = new(x, y, panelW, panelH);
 
         float a = alpha * appearT;
@@ -2092,9 +2098,11 @@ internal static partial class IAPunkBattleArt
         // Bottom hint bar
         Rect2 foot = new(box.Position.X + 10f, box.End.Y - 24f, box.Size.X - 22f, 18f);
         canvas.DrawRect(foot, new Color("101319", a));
-        Text(canvas, card.SlotOrder > 0
-                ? $"AÇÃO {card.SlotOrder:00} · CLIQUE PARA RETIRAR"
-                : "CLIQUE OU ARRASTE PARA SELECIONAR",
+        Text(canvas, rival
+                ? card.SlotOrder > 0 ? $"AÇÃO {card.SlotOrder:00} DO RIVAL" : "NA MÃO DO RIVAL"
+                : card.SlotOrder > 0
+                    ? $"AÇÃO {card.SlotOrder:00} · CLIQUE PARA RETIRAR"
+                    : "CLIQUE OU ARRASTE PARA SELECIONAR",
             foot, 12, new Color(IAPunkTheme.Cyan, 0.92f * a));
     }
 }
